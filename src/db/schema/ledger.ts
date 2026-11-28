@@ -1,0 +1,199 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { financialAccounts, instruments } from "./accounts";
+import { auditColumns, money, pk, softDelete } from "./columns";
+import { entryDirectionEnum, entryKindEnum, ownershipEnum } from "./enums";
+import { holders, members, workspaceId } from "./workspace";
+
+// Categorias de sistema têm chave estável (traduzida por idioma); as criadas pelo
+// usuário ficam com o nome digitado (S-29).
+export const categories = pgTable(
+  "categories",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    systemKey: text("system_key"),
+    name: text("name"),
+    benefitAllowed: boolean("benefit_allowed").notNull().default(false),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("categories_workspace_id_key").on(t.workspaceId, t.id),
+    uniqueIndex("categories_system_key_idx")
+      .on(t.workspaceId, t.systemKey)
+      .where(sql`${t.systemKey} is not null`),
+    check(
+      "categories_label_check",
+      sql`${t.systemKey} is not null or ${t.name} is not null`,
+    ),
+  ],
+);
+
+export const merchants = pgTable(
+  "merchants",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    name: text("name").notNull(),
+    normalizedName: text("normalized_name").notNull(),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("merchants_workspace_id_key").on(t.workspaceId, t.id),
+    unique("merchants_normalized_key").on(t.workspaceId, t.normalizedName),
+  ],
+);
+
+// Quatro papéis separados (FR-21 a FR-24): registrado por, realizado por,
+// instrumento e pertence a. amount_minor é sempre positivo; o sentido vem de direction.
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    accountId: uuid("account_id").notNull(),
+    instrumentId: uuid("instrument_id"),
+    kind: entryKindEnum("kind").notNull(),
+    direction: entryDirectionEnum("direction").notNull(),
+    amountMinor: money("amount_minor"),
+    currency: text("currency").notNull().default("BRL"),
+    purchaseDate: date("purchase_date", { mode: "string" }).notNull(),
+    competenceMonth: date("competence_month", { mode: "string" }).notNull(),
+    dueDate: date("due_date", { mode: "string" }),
+    settledDate: date("settled_date", { mode: "string" }),
+    description: text("description"),
+    categoryId: uuid("category_id"),
+    merchantId: uuid("merchant_id"),
+    registeredByMemberId: uuid("registered_by_member_id").notNull(),
+    performedByHolderId: uuid("performed_by_holder_id"),
+    ownership: ownershipEnum("ownership").notNull().default("shared"),
+    ownerMemberId: uuid("owner_member_id"),
+    reversesId: uuid("reverses_id"),
+    idempotencyKey: text("idempotency_key"),
+    historical: boolean("historical").notNull().default(false),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("transactions_workspace_id_key").on(t.workspaceId, t.id),
+    unique("transactions_idempotency_key").on(t.workspaceId, t.idempotencyKey),
+    index("transactions_competence_idx").on(t.workspaceId, t.competenceMonth),
+    index("transactions_account_idx").on(t.workspaceId, t.accountId),
+    foreignKey({
+      name: "transactions_account_fk",
+      columns: [t.workspaceId, t.accountId],
+      foreignColumns: [financialAccounts.workspaceId, financialAccounts.id],
+    }),
+    foreignKey({
+      name: "transactions_instrument_fk",
+      columns: [t.workspaceId, t.instrumentId],
+      foreignColumns: [instruments.workspaceId, instruments.id],
+    }),
+    foreignKey({
+      name: "transactions_registered_by_fk",
+      columns: [t.workspaceId, t.registeredByMemberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
+    foreignKey({
+      name: "transactions_performed_by_fk",
+      columns: [t.workspaceId, t.performedByHolderId],
+      foreignColumns: [holders.workspaceId, holders.id],
+    }),
+    foreignKey({
+      name: "transactions_owner_fk",
+      columns: [t.workspaceId, t.ownerMemberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
+    foreignKey({
+      name: "transactions_category_fk",
+      columns: [t.workspaceId, t.categoryId],
+      foreignColumns: [categories.workspaceId, categories.id],
+    }),
+    foreignKey({
+      name: "transactions_merchant_fk",
+      columns: [t.workspaceId, t.merchantId],
+      foreignColumns: [merchants.workspaceId, merchants.id],
+    }),
+    foreignKey({
+      name: "transactions_reverses_fk",
+      columns: [t.workspaceId, t.reversesId],
+      foreignColumns: [t.workspaceId, t.id],
+    }),
+    check("transactions_amount_check", sql`${t.amountMinor} > 0`),
+    check("transactions_currency_check", sql`char_length(${t.currency}) = 3`),
+    check(
+      "transactions_direction_check",
+      sql`(${t.kind} in ('expense', 'fee') and ${t.direction} = 'out') or (${t.kind} in ('income', 'salary', 'benefit_credit', 'cashback', 'refund') and ${t.direction} = 'in') or ${t.kind} = 'adjustment'`,
+    ),
+    check(
+      "transactions_competence_check",
+      sql`extract(day from ${t.competenceMonth}) = 1`,
+    ),
+    check(
+      "transactions_refund_check",
+      sql`(${t.kind} = 'refund') = (${t.reversesId} is not null)`,
+    ),
+    check(
+      "transactions_owner_check",
+      sql`(${t.ownership} = 'individual') = (${t.ownerMemberId} is not null)`,
+    ),
+  ],
+);
+
+// Transferência entre contas da casa: nunca é receita nem despesa (FR-16).
+export const transfers = pgTable(
+  "transfers",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    fromAccountId: uuid("from_account_id").notNull(),
+    toAccountId: uuid("to_account_id").notNull(),
+    amountMinor: money("amount_minor"),
+    currency: text("currency").notNull().default("BRL"),
+    transferDate: date("transfer_date", { mode: "string" }).notNull(),
+    settledDate: date("settled_date", { mode: "string" }),
+    description: text("description"),
+    registeredByMemberId: uuid("registered_by_member_id").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("transfers_workspace_id_key").on(t.workspaceId, t.id),
+    unique("transfers_idempotency_key").on(t.workspaceId, t.idempotencyKey),
+    foreignKey({
+      name: "transfers_from_account_fk",
+      columns: [t.workspaceId, t.fromAccountId],
+      foreignColumns: [financialAccounts.workspaceId, financialAccounts.id],
+    }),
+    foreignKey({
+      name: "transfers_to_account_fk",
+      columns: [t.workspaceId, t.toAccountId],
+      foreignColumns: [financialAccounts.workspaceId, financialAccounts.id],
+    }),
+    foreignKey({
+      name: "transfers_registered_by_fk",
+      columns: [t.workspaceId, t.registeredByMemberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
+    check("transfers_amount_check", sql`${t.amountMinor} > 0`),
+    check("transfers_currency_check", sql`char_length(${t.currency}) = 3`),
+    check(
+      "transfers_accounts_check",
+      sql`${t.fromAccountId} <> ${t.toAccountId}`,
+    ),
+  ],
+);
