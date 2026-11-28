@@ -47,14 +47,12 @@ async function seed(label: string): Promise<Seed> {
     role: "owner",
     displayName: label,
   });
-  await db()
-    .insert(holders)
-    .values({
-      id: s.holder,
-      workspaceId: s.ws,
-      memberId: s.member,
-      name: label,
-    });
+  await db().insert(holders).values({
+    id: s.holder,
+    workspaceId: s.ws,
+    memberId: s.member,
+    name: label,
+  });
   await db().insert(financialAccounts).values({
     id: s.account,
     workspaceId: s.ws,
