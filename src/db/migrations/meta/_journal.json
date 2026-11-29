@@ -29,6 +29,20 @@
       "when": 1795954838398,
       "tag": "0003_login_houses",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795978598851,
+      "tag": "0004_audit_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795978599403,
+      "tag": "0005_audit_rules",
+      "breakpoints": true
     }
   ]
 }
