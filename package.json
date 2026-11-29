@@ -12,7 +12,8 @@
     "test": "vitest run",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "test:db": "BROC_DB_TESTS=1 node --env-file=.env node_modules/vitest/vitest.mjs run --no-file-parallelism tests/integration",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file=.env src/db/migrate.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.25",
