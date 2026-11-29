@@ -1,0 +1,35 @@
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import {
+  authAccounts,
+  authSessions,
+  authUsers,
+  authVerifications,
+} from "@/db/schema";
+import { newId } from "@/lib/ids";
+
+type AuthDb = Parameters<typeof drizzleAdapter>[0];
+
+// O banco entra por parâmetro: o teste usa o banco de teste e o app usa o de verdade.
+// Os ids vêm do nosso newId() (UUID v7), como em todas as tabelas.
+// Senha com no mínimo 10 caracteres: são contas financeiras (S-54, PROPOSED).
+export function createAuth(
+  db: AuthDb,
+  config: { secret: string; baseURL: string },
+) {
+  return betterAuth({
+    secret: config.secret,
+    baseURL: config.baseURL,
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: {
+        user: authUsers,
+        session: authSessions,
+        account: authAccounts,
+        verification: authVerifications,
+      },
+    }),
+    advanced: { database: { generateId: () => newId() } },
+    emailAndPassword: { enabled: true, minPasswordLength: 10 },
+  });
+}
