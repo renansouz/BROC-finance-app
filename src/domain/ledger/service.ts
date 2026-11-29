@@ -32,7 +32,8 @@ export type LedgerErrorCode =
   | "category_not_found"
   | "transfer_same_account"
   | "benefit_transfer_not_allowed"
-  | "insert_failed";
+  | "insert_failed"
+  | "opening_balance_exists";
 
 export class LedgerError extends Error {
   readonly code: LedgerErrorCode;
@@ -60,6 +61,7 @@ const transactionInput = z.strictObject({
   ownerMemberId: id.optional(),
   reversesId: id.optional(),
   description: z.string().max(500).optional(),
+  idempotencyKey: z.string().min(1).max(200).optional(),
 });
 
 const transferInput = z.strictObject({
@@ -209,6 +211,7 @@ export async function createTransaction(
       ownership,
       ownerMemberId: input.ownerMemberId ?? null,
       reversesId: input.reversesId ?? null,
+      idempotencyKey: input.idempotencyKey ?? null,
     })
     .returning();
   if (!row) throw new LedgerError("insert_failed", "lançamento não gravado");
