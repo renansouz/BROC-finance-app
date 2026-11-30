@@ -1,4 +1,4 @@
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import * as schema from "../../../src/db/schema";
@@ -30,4 +30,14 @@ export async function resetTestDatabase() {
   const db = drizzle({ client: pool, schema });
   await migrate(db, { migrationsFolder: "src/db/migrations" });
   return { pool, db };
+}
+
+// Cria um usuário de login mínimo. members.user_id aponta para auth.user (F2-09).
+export async function addAuthUser(
+  db: NodePgDatabase<typeof schema>,
+  id: string,
+) {
+  await db
+    .insert(schema.authUsers)
+    .values({ id, name: "Teste", email: `${id}@example.com` });
 }

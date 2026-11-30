@@ -11,7 +11,7 @@ import {
   workspaces,
 } from "@/db/schema";
 import { newId } from "@/lib/ids";
-import { resetTestDatabase } from "./helpers/test-db";
+import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 const enabled = process.env.BROC_DB_TESTS === "1";
 
@@ -40,6 +40,7 @@ async function seed(label: string): Promise<Seed> {
     instrument: newId(),
   };
   await db().insert(workspaces).values({ id: s.ws, name: label });
+  await addAuthUser(db(), s.user);
   await db().insert(members).values({
     id: s.member,
     workspaceId: s.ws,

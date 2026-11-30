@@ -10,7 +10,7 @@ import {
 } from "@/db/schema";
 import { withWorkspace } from "@/db/with-workspace";
 import { newId } from "@/lib/ids";
-import { resetTestDatabase } from "./helpers/test-db";
+import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 const enabled = process.env.BROC_DB_TESTS === "1";
 
@@ -45,10 +45,12 @@ async function seedHouse(label: string): Promise<House> {
     expenseId: newId(),
   };
   await db.insert(workspaces).values({ id: h.ws, name: label });
+  const userId = newId();
+  await addAuthUser(db, userId);
   await db.insert(members).values({
     id: h.member,
     workspaceId: h.ws,
-    userId: newId(),
+    userId,
     role: "owner",
     displayName: label,
   });

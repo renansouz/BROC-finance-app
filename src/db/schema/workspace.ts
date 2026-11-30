@@ -8,6 +8,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { authUsers } from "./auth";
 import { auditColumns, pk, softDelete } from "./columns";
 import { memberRoleEnum } from "./enums";
 
@@ -40,7 +41,9 @@ export const members = pgTable(
   {
     id: pk(),
     workspaceId: workspaceId(),
-    userId: uuid("user_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "restrict" }),
     role: memberRoleEnum("role").notNull(),
     displayName: text("display_name").notNull(),
     ...softDelete(),

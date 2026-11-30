@@ -43,6 +43,13 @@
       "when": 1795978599403,
       "tag": "0005_audit_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795997175657,
+      "tag": "0006_members_user_fk",
+      "breakpoints": true
     }
   ]
 }

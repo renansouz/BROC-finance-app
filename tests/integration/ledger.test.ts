@@ -16,7 +16,7 @@ import {
   getAvailability,
 } from "@/domain/ledger/service";
 import { newId } from "@/lib/ids";
-import { resetTestDatabase } from "./helpers/test-db";
+import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 const enabled = process.env.BROC_DB_TESTS === "1";
 
@@ -51,18 +51,22 @@ async function seedHouse(label: string): Promise<House> {
   };
   const db = ctx.db;
   await db.insert(workspaces).values({ id: h.ws, name: label });
+  const renanUser = newId();
+  const nicoleUser = newId();
+  await addAuthUser(db, renanUser);
+  await addAuthUser(db, nicoleUser);
   await db.insert(members).values([
     {
       id: h.renan,
       workspaceId: h.ws,
-      userId: newId(),
+      userId: renanUser,
       role: "owner",
       displayName: "Renan",
     },
     {
       id: h.nicole,
       workspaceId: h.ws,
-      userId: newId(),
+      userId: nicoleUser,
       role: "member",
       displayName: "Nicole",
     },
