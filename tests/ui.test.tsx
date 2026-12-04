@@ -62,6 +62,13 @@ describe("FormMessage", () => {
 });
 
 describe("Mascot", () => {
+  it("a altura segue a proporção real da pose (sem distorcer nem pular)", () => {
+    const out = html(<Mascot pose="padrao" size={120} />);
+    expect(out).toContain('width="120"');
+    expect(out).toContain('height="136"');
+    expect(out).not.toContain("h-auto");
+  });
+
   it("é decorativo (alt vazio) e aponta para a pose", () => {
     const out = html(<Mascot pose="acenando" size={120} />);
     expect(out).toContain('alt=""');

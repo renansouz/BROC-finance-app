@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
+/* Tema escuro só por classe (.dark), não pelo sistema: o app é claro (S-72). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  color-scheme: light;
   --brand-forest: #072718;
   --brand-leaf-deep: #0a7a3a;
   --brand-leaf: #1b9c52;
@@ -24,24 +28,23 @@
   --on-benefit: #10261a;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #072718;
-    --surface: #0d331f;
-    --ink: #eef3e6;
-    --muted: #a9bfae;
-    --line: #1d4630;
-    --primary: #c3e872;
-    --on-primary: #072718;
-    --primary-edge: #8fb84a;
-    --accent: #c3e872;
-    --on-accent: #072718;
-    --income: #6fdc8f;
-    --danger: #ff8a80;
-    --warning: #f5b83d;
-    --benefit: #f5b83d;
-    --on-benefit: #072718;
-  }
+.dark {
+  color-scheme: dark;
+  --bg: #072718;
+  --surface: #0d331f;
+  --ink: #eef3e6;
+  --muted: #a9bfae;
+  --line: #1d4630;
+  --primary: #c3e872;
+  --on-primary: #072718;
+  --primary-edge: #8fb84a;
+  --accent: #c3e872;
+  --on-accent: #072718;
+  --income: #6fdc8f;
+  --danger: #ff8a80;
+  --warning: #f5b83d;
+  --benefit: #f5b83d;
+  --on-benefit: #072718;
 }
 
 @theme inline {
