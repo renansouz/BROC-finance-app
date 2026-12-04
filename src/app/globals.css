@@ -115,3 +115,17 @@ body {
     animation: none;
   }
 }
+
+/* O preflight do Tailwind 4 tira o cursor de mão dos botões: devolve em tudo que
+   é clicável, menos o que está desabilitado. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  label:has(> input[type="radio"]),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}

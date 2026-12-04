@@ -35,14 +35,15 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
   const defaultPayer: Payer = family ? "shared" : "me";
 
   const add = (kind: PaymentKind) => {
+    // O mais novo aparece primeiro, perto dos botões de adicionar.
     setItems((list) => [
-      ...list,
       {
         key: nextKey,
         name: suggest(kind, defaultPayer),
         kind,
         payer: defaultPayer,
       },
+      ...list,
     ]);
     setNextKey((k) => k + 1);
   };
