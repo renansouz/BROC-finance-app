@@ -19,6 +19,7 @@ const TEXT_PAIRS: [keyof ColorTokens, keyof ColorTokens][] = [
   ["danger", "surface"],
   ["warning", "bg"],
   ["warning", "surface"],
+  ["onBenefit", "benefit"],
 ];
 
 describe("contrastRatio", () => {

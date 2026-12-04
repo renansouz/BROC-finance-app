@@ -1,34 +1,46 @@
 @import "tailwindcss";
 
 :root {
+  --brand-forest: #072718;
+  --brand-leaf-deep: #0a7a3a;
+  --brand-leaf: #1b9c52;
+  --brand-lime: #c3e872;
+  --brand-honey: #f5b83d;
+
   --bg: #f6f3ea;
   --surface: #ffffff;
-  --ink: #14231b;
+  --ink: #10261a;
   --muted: #4a5a50;
   --line: #ddd6c4;
-  --primary: #1f7a4d;
+  --primary: #0a7a3a;
   --on-primary: #ffffff;
-  --accent: #f5b83d;
-  --on-accent: #14231b;
-  --income: #1b6e45;
+  --primary-edge: #075c2b;
+  --accent: #c3e872;
+  --on-accent: #10261a;
+  --income: #0a7a3a;
   --danger: #b3372f;
   --warning: #8a5a00;
+  --benefit: #f5b83d;
+  --on-benefit: #10261a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101a14;
-    --surface: #17241c;
-    --ink: #eee9dc;
-    --muted: #a9b5ad;
-    --line: #2a3a30;
-    --primary: #5bd08f;
-    --on-primary: #0b1f14;
-    --accent: #f5b83d;
-    --on-accent: #14231b;
-    --income: #5bd08f;
+    --bg: #072718;
+    --surface: #0d331f;
+    --ink: #eef3e6;
+    --muted: #a9bfae;
+    --line: #1d4630;
+    --primary: #c3e872;
+    --on-primary: #072718;
+    --primary-edge: #8fb84a;
+    --accent: #c3e872;
+    --on-accent: #072718;
+    --income: #6fdc8f;
     --danger: #ff8a80;
     --warning: #f5b83d;
+    --benefit: #f5b83d;
+    --on-benefit: #072718;
   }
 }
 
@@ -40,17 +52,63 @@
   --color-line: var(--line);
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
+  --color-primary-edge: var(--primary-edge);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-income: var(--income);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
+  --color-benefit: var(--benefit);
+  --color-on-benefit: var(--on-benefit);
+  --color-brand-forest: var(--brand-forest);
+  --color-brand-leaf: var(--brand-leaf);
+  --color-brand-leaf-deep: var(--brand-leaf-deep);
+  --color-brand-lime: var(--brand-lime);
+  --color-brand-honey: var(--brand-honey);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
 }
 
 body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Movimento (11.7): entra de baixo, rápido, e só transform e opacity. */
+@keyframes broc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes broc-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@utility animate-rise {
+  animation: broc-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@utility animate-float {
+  animation: broc-float 3.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-float {
+    animation: none;
+  }
 }

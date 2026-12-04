@@ -19,6 +19,9 @@
 /*.mp4
 /*.mov
 
+# --- Mascote recortado: fora do Git até resolver os direitos (A-02) ---
+/public/broc/
+
 # --- Pasta local de originais preservados ---
 /_originais/
 
