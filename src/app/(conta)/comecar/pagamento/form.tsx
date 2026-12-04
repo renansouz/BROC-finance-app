@@ -8,24 +8,19 @@ import { FormMessage } from "@/components/ui/form-message";
 import { type PaymentKind, paymentKinds } from "@/domain/payments/kinds";
 import type { Messages } from "@/i18n";
 
-type Person = { id: string; name: string };
-type Item = {
-  key: number;
-  name: string;
-  kind: PaymentKind;
-  payerMemberId: string;
-};
+type Payer = "shared" | "me";
+type Item = { key: number; name: string; kind: PaymentKind; payer: Payer };
 type Props = {
   family: boolean;
-  people: Person[];
-  meId: string;
+  firstName: string;
   copy: Messages["payment"];
   errors: Messages["errors"];
 };
 
-// Toque num tipo para adicionar; o nome já vem sugerido e dá para trocar. Na família,
-// cada meio diz quem paga a conta (é o que o acerto do mês usa).
-export function PaymentForm({ family, people, meId, copy, errors }: Props) {
+// Cada pessoa cadastra só os próprios meios (S-78). Na família, cada meio diz quem
+// paga a conta: "Dividido" (dinheiro dos dois, a escolha da maioria dos casais e por
+// isso a primeira) ou "Só eu". Sozinho, a pergunta nem aparece.
+export function PaymentForm({ family, firstName, copy, errors }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     paymentAction,
     {},
@@ -33,14 +28,21 @@ export function PaymentForm({ family, people, meId, copy, errors }: Props) {
   const [items, setItems] = useState<Item[]>([]);
   const [nextKey, setNextKey] = useState(0);
   const base = useId();
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "";
-  const suggest = (kind: PaymentKind, payer: string) =>
-    family ? `${copy.suggested[kind]} ${nameOf(payer)}` : copy.suggested[kind];
+  const suggest = (kind: PaymentKind, payer: Payer) =>
+    family && payer === "me"
+      ? `${copy.suggested[kind]} ${firstName}`
+      : copy.suggested[kind];
+  const defaultPayer: Payer = family ? "shared" : "me";
 
   const add = (kind: PaymentKind) => {
     setItems((list) => [
       ...list,
-      { key: nextKey, name: suggest(kind, meId), kind, payerMemberId: meId },
+      {
+        key: nextKey,
+        name: suggest(kind, defaultPayer),
+        kind,
+        payer: defaultPayer,
+      },
     ]);
     setNextKey((k) => k + 1);
   };
@@ -52,22 +54,28 @@ export function PaymentForm({ family, people, meId, copy, errors }: Props) {
     ? errors[state.fieldErrors.items]
     : undefined;
   const payload = JSON.stringify(
-    items.map(({ name, kind, payerMemberId }) => ({
-      name,
-      kind,
-      payerMemberId,
-    })),
+    items.map(({ name, kind, payer }) => ({ name, kind, payer })),
   );
+  const payers: { value: Payer; label: string; hint: string }[] = [
+    { value: "shared", label: copy.payerShared, hint: copy.payerSharedHint },
+    { value: "me", label: copy.payerMe, hint: copy.payerMeHint },
+  ];
 
   return (
-    <form action={action} noValidate className="flex flex-1 flex-col gap-5">
+    <form
+      action={action}
+      noValidate
+      className="flex flex-1 flex-col gap-[clamp(0.75rem,2.5dvh,1.25rem)]"
+    >
       <input type="hidden" name="items" value={payload} />
-      <header className="flex flex-col gap-3 pt-8 animate-rise">
-        <Mascot pose="com-celular" size={88} />
-        <h1 className="font-display text-3xl font-bold leading-tight text-ink">
-          {family ? copy.titleFamily : copy.titleIndividual}
+      <header className="flex flex-col gap-3 pt-[clamp(0.75rem,4dvh,2rem)] animate-rise">
+        <Mascot pose="com-celular" size={88} fluid="h-[min(12dvh,104px)]" />
+        <h1 className="font-display text-[clamp(1.6rem,7.5vw,1.875rem)] font-bold leading-tight text-ink">
+          {copy.title}
         </h1>
-        <p className="text-base text-muted">{copy.lead}</p>
+        <p className="text-base text-muted">
+          {family ? copy.leadFamily : copy.lead}
+        </p>
       </header>
       <FormMessage>
         {state.formError ? errors[state.formError] : undefined}
@@ -80,7 +88,7 @@ export function PaymentForm({ family, people, meId, copy, errors }: Props) {
             key={kind}
             type="button"
             onClick={() => add(kind)}
-            className="min-h-11 rounded-full border-2 border-b-4 border-line bg-surface px-4 text-sm font-semibold text-ink transition-transform active:translate-y-0.5 active:border-b-2 focus-visible:outline-3 focus-visible:outline-brand-leaf motion-reduce:transition-none"
+            className="min-h-11 rounded-full border-2 border-b-4 border-line bg-surface px-3.5 text-sm font-semibold text-ink transition-transform active:translate-y-0.5 active:border-b-2 focus-visible:outline-3 focus-visible:outline-brand-leaf motion-reduce:transition-none"
           >
             + {copy.kinds[kind]}
           </button>
@@ -131,26 +139,29 @@ export function PaymentForm({ family, people, meId, copy, errors }: Props) {
                 <legend className="pb-1.5 text-sm font-semibold text-ink">
                   {copy.payerLabel}
                 </legend>
-                <div className="flex flex-wrap gap-2">
-                  {people.map((p) => {
-                    const on = it.payerMemberId === p.id;
+                <div className="grid grid-cols-2 gap-2">
+                  {payers.map((p) => {
+                    const on = it.payer === p.value;
                     return (
                       <button
-                        key={p.id}
+                        key={p.value}
                         type="button"
                         aria-pressed={on}
                         onClick={() =>
                           update(it.key, {
-                            payerMemberId: p.id,
+                            payer: p.value,
                             name:
-                              it.name === suggest(it.kind, it.payerMemberId)
-                                ? suggest(it.kind, p.id)
+                              it.name === suggest(it.kind, it.payer)
+                                ? suggest(it.kind, p.value)
                                 : it.name,
                           })
                         }
-                        className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-3 focus-visible:outline-brand-leaf ${on ? "border-primary bg-primary text-on-primary" : "border-line bg-bg text-ink"}`}
+                        className={`flex min-h-14 flex-col items-start justify-center rounded-xl border-2 px-3 py-2 text-left transition-colors focus-visible:outline-3 focus-visible:outline-brand-leaf ${on ? "border-primary bg-primary/10" : "border-line bg-bg"}`}
                       >
-                        {p.name}
+                        <span className="text-sm font-bold text-ink">
+                          {p.label}
+                        </span>
+                        <span className="text-xs text-muted">{p.hint}</span>
                       </button>
                     );
                   })}
@@ -161,7 +172,7 @@ export function PaymentForm({ family, people, meId, copy, errors }: Props) {
         ))}
       </ul>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
-      <div className="mt-auto pt-4">
+      <div className="sticky bottom-0 -mx-5 mt-auto bg-gradient-to-t from-bg via-bg to-bg/0 px-5 pt-6 pb-[max(env(safe-area-inset-bottom),0.25rem)]">
         <Button type="submit" pending={pending} disabled={items.length === 0}>
           {copy.submit}
         </Button>

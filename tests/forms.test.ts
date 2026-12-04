@@ -182,17 +182,16 @@ describe("parsePeople", () => {
 });
 
 describe("parsePayment", () => {
-  const id = "0193a3a0-0000-7000-8000-000000000001";
   const withItems = (v: string) => form({ items: v });
   it("aceita a lista e apara os nomes", () => {
     const r = parsePayment(
       withItems(
-        JSON.stringify([{ name: " Pix ", kind: "pix", payerMemberId: id }]),
+        JSON.stringify([{ name: " Pix ", kind: "pix", payer: "shared" }]),
       ),
     );
     expect(r).toEqual({
       ok: true,
-      data: { items: [{ name: "Pix", kind: "pix", payerMemberId: id }] },
+      data: { items: [{ name: "Pix", kind: "pix", payer: "shared" }] },
     });
   });
   it.each([
@@ -200,17 +199,29 @@ describe("parsePayment", () => {
     ["JSON quebrado", "{", "payment.invalid"],
     [
       "tipo desconhecido",
-      JSON.stringify([{ name: "X", kind: "bitcoin", payerMemberId: id }]),
+      JSON.stringify([{ name: "X", kind: "bitcoin", payer: "me" }]),
       "payment.invalid",
     ],
     [
       "nome vazio",
-      JSON.stringify([{ name: " ", kind: "pix", payerMemberId: id }]),
+      JSON.stringify([{ name: " ", kind: "pix", payer: "me" }]),
       "payment.invalid",
     ],
     [
-      "id que não é UUID",
-      JSON.stringify([{ name: "Pix", kind: "pix", payerMemberId: "1" }]),
+      "quem paga inventado",
+      JSON.stringify([{ name: "Pix", kind: "pix", payer: "Nicole" }]),
+      "payment.invalid",
+    ],
+    [
+      "tentar mandar o id de outra pessoa",
+      JSON.stringify([
+        {
+          name: "Pix",
+          kind: "pix",
+          payer: "me",
+          payerMemberId: "0193a3a0-0000-7000-8000-000000000001",
+        },
+      ]),
       "payment.invalid",
     ],
   ])("%s", (_, raw, code) => {

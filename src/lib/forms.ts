@@ -1,4 +1,3 @@
-import { validate } from "uuid";
 import { z } from "zod";
 import { paymentKinds } from "@/domain/payments/kinds";
 import type { ErrorCode } from "@/i18n";
@@ -129,7 +128,7 @@ const paymentItems = z
     z.strictObject({
       name: z.string().trim().min(1).max(40),
       kind: z.enum(paymentKinds),
-      payerMemberId: z.string().refine((v) => validate(v)),
+      payer: z.enum(["me", "shared"]),
     }),
   )
   .max(12);

@@ -159,7 +159,12 @@ export async function paymentAction(
   if (!parsed.ok)
     return { fieldErrors: parsed.fieldErrors, values: parsed.values };
   try {
-    await createPaymentMethods(getDb(), house.workspaceId, parsed.data);
+    await createPaymentMethods(
+      getDb(),
+      house.workspaceId,
+      house.memberId,
+      parsed.data,
+    );
   } catch (err) {
     logUnexpected("pagamento", err);
     return {

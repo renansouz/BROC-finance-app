@@ -38,7 +38,8 @@ const input = z.strictObject({
       z.strictObject({
         name: z.string().trim().min(1).max(40),
         kind: z.enum(paymentKinds),
-        payerMemberId: z.string().refine((v) => validate(v), "id inválido"),
+        // Quem paga a conta: só a pessoa, ou dividido (dinheiro dos dois). S-78.
+        payer: z.enum(["me", "shared"]),
       }),
     )
     .min(1)
@@ -46,47 +47,55 @@ const input = z.strictObject({
 });
 
 export class PaymentError extends Error {
-  constructor(readonly code: "payer_not_found") {
+  constructor(readonly code: "member_not_found" | "shared_needs_family") {
     super(code);
   }
 }
 
+// Cada pessoa cadastra os próprios meios (S-78): actorMemberId é quem está usando o
+// app, e vem da sessão. "me" = conta só dela; "shared" = conta dos dois, sem dono.
 export async function createPaymentMethods(
   db: Db,
   workspaceId: string,
+  actorMemberId: string,
   raw: unknown,
 ) {
+  if (!validate(actorMemberId)) throw new PaymentError("member_not_found");
   const { items } = input.parse(raw);
   return withWorkspace(db, workspaceId, async (tx) => {
     const [house] = await tx
-      .select({ currency: workspaces.currency })
+      .select({ currency: workspaces.currency, kind: workspaces.kind })
       .from(workspaces);
+    // O RLS só deixa ver portadores desta casa: alguém de outra casa não aparece.
+    const [holder] = await tx
+      .select({ id: holders.id })
+      .from(holders)
+      .where(
+        and(eq(holders.memberId, actorMemberId), isNull(holders.deletedAt)),
+      )
+      .limit(1);
+    if (!house || !holder) throw new PaymentError("member_not_found");
+    if (
+      house.kind === "individual" &&
+      items.some((i) => i.payer === "shared")
+    ) {
+      throw new PaymentError("shared_needs_family");
+    }
     const created: string[] = [];
     for (const item of items) {
-      // O RLS só deixa ver portadores desta casa: quem paga de outra casa não aparece.
-      const [holder] = await tx
-        .select({ id: holders.id })
-        .from(holders)
-        .where(
-          and(
-            eq(holders.memberId, item.payerMemberId),
-            isNull(holders.deletedAt),
-          ),
-        )
-        .limit(1);
-      if (!holder) throw new PaymentError("payer_not_found");
       const accountId = newId();
       const instrumentId = newId();
       const s = shape[item.kind];
+      const mine = item.payer === "me";
       await tx.insert(financialAccounts).values({
         id: accountId,
         workspaceId,
         name: item.name,
         type: s.account,
-        ownership: "individual",
-        ownerMemberId: item.payerMemberId,
+        ownership: mine ? "individual" : "shared",
+        ownerMemberId: mine ? actorMemberId : null,
         restricted: item.kind === "benefit",
-        currency: house?.currency ?? "BRL",
+        currency: house.currency,
       });
       await tx.insert(instruments).values({
         id: instrumentId,
@@ -108,8 +117,10 @@ export function listPaymentMethods(tx: Tx) {
       instrumentId: instruments.id,
       name: instruments.name,
       instrumentType: instruments.type,
+      holderId: instruments.holderId,
       accountId: financialAccounts.id,
       accountType: financialAccounts.type,
+      ownership: financialAccounts.ownership,
       restricted: financialAccounts.restricted,
       payerMemberId: members.id,
       payerName: members.displayName,
@@ -119,7 +130,7 @@ export function listPaymentMethods(tx: Tx) {
       financialAccounts,
       eq(financialAccounts.id, instruments.accountId),
     )
-    .innerJoin(members, eq(members.id, financialAccounts.ownerMemberId))
+    .leftJoin(members, eq(members.id, financialAccounts.ownerMemberId))
     .where(
       and(isNull(instruments.deletedAt), isNull(financialAccounts.deletedAt)),
     )

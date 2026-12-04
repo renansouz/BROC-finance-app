@@ -90,9 +90,10 @@ export const ptBR = {
   },
   payment: {
     metaTitle: "Como vocês pagam | BROC.",
-    titleFamily: "Como vocês pagam as coisas?",
-    titleIndividual: "Como você paga as coisas?",
+    title: "Como você paga as coisas?",
     lead: "Na hora de anotar um gasto, é só tocar em um destes.",
+    leadFamily:
+      "Só os seus. Cada pessoa da família cadastra os dela quando entrar.",
     quickAdd: "Adicionar",
     kinds: {
       pix: "Pix",
@@ -112,6 +113,10 @@ export const ptBR = {
     },
     nameLabel: "Nome que aparece no lançamento",
     payerLabel: "Quem paga a conta?",
+    payerShared: "Dividido",
+    payerSharedHint: "O dinheiro é dos dois.",
+    payerMe: "Só eu",
+    payerMeHint: "Sai do seu bolso.",
     remove: "Tirar",
     empty: "Toque em um dos botões acima para começar.",
     submit: "Pronto",

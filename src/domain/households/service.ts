@@ -222,10 +222,17 @@ export async function onboardingStep(
         .select({ n: count() })
         .from(members)
         .where(isNull(members.deletedAt));
+      // O passo de pagamento é de cada pessoa: conta só os meios que ela usa.
       const [m] = await tx
         .select({ n: count() })
         .from(instruments)
-        .where(isNull(instruments.deletedAt));
+        .innerJoin(holders, eq(holders.id, instruments.holderId))
+        .where(
+          and(
+            isNull(instruments.deletedAt),
+            eq(holders.memberId, house.memberId),
+          ),
+        );
       return { people: p?.n ?? 0, methods: m?.n ?? 0 };
     },
   );
