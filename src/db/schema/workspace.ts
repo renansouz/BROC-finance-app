@@ -36,15 +36,16 @@ export const workspaceId = () =>
     .notNull()
     .references(() => workspaces.id);
 
-// Membro tem login. O vínculo com a tabela de usuários (Better Auth) entra na F2-10.
+// Membro é uma pessoa da casa. Pode existir antes de ter login (S-75): o convite
+// liga a conta dela depois. Com login, user_id aponta para auth.user.
 export const members = pgTable(
   "members",
   {
     id: pk(),
     workspaceId: workspaceId(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => authUsers.id, { onDelete: "restrict" }),
+    userId: uuid("user_id").references(() => authUsers.id, {
+      onDelete: "restrict",
+    }),
     role: memberRoleEnum("role").notNull(),
     displayName: text("display_name").notNull(),
     ...softDelete(),

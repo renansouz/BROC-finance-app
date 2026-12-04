@@ -57,6 +57,13 @@
       "when": 1796349543154,
       "tag": "0007_workspace_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796351482311,
+      "tag": "0008_members_without_login",
+      "breakpoints": true
     }
   ]
 }
