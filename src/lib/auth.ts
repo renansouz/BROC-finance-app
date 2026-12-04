@@ -1,4 +1,4 @@
-import { betterAuth } from "better-auth";
+import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import {
   authAccounts,
@@ -16,6 +16,7 @@ type AuthDb = Parameters<typeof drizzleAdapter>[0];
 export function createAuth(
   db: AuthDb,
   config: { secret: string; baseURL: string },
+  plugins: BetterAuthPlugin[] = [],
 ) {
   return betterAuth({
     secret: config.secret,
@@ -30,6 +31,13 @@ export function createAuth(
       },
     }),
     advanced: { database: { generateId: () => newId() } },
-    emailAndPassword: { enabled: true, minPasswordLength: 10 },
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 10,
+      maxPasswordLength: 128,
+    },
+    // LGPD: nada sai para a Better Auth. Já é o padrão; fica explícito.
+    telemetry: { enabled: false },
+    plugins,
   });
 }
