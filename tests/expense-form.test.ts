@@ -33,9 +33,24 @@ describe("parseExpense", () => {
         instrumentId: ids.pix,
         belongsTo: "shared",
         purchaseDate: "2026-12-04",
+        installments: 1,
         key: ids.key,
       },
     });
+  });
+
+  it("parcelas: sem o campo é à vista; de 1 a 60 vale; o resto é recusado", () => {
+    const n = (v?: string) => {
+      const r = parseExpense(form(v === undefined ? {} : { installments: v }));
+      return r.ok ? r.data.installments : r.fieldErrors.installments;
+    };
+    expect(n()).toBe(1);
+    expect(n("1")).toBe(1);
+    expect(n("6")).toBe(6);
+    expect(n("60")).toBe(60);
+    for (const bad of ["0", "-2", "61", "2,5", "abc", ""]) {
+      expect(n(bad)).toBe("expense.installments");
+    }
   });
 
   it.each([

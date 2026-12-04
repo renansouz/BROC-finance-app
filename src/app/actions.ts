@@ -213,6 +213,18 @@ export async function expenseAction(
     if (err instanceof ExpenseError && err.code === "instrument_not_yours") {
       return { fieldErrors: { instrumentId: "expense.method" }, values };
     }
+    if (
+      err instanceof ExpenseError &&
+      err.code === "installments_need_credit"
+    ) {
+      return {
+        fieldErrors: { installments: "expense.installmentsNeedCredit" },
+        values,
+      };
+    }
+    if (err instanceof ExpenseError && err.code === "card_profile_missing") {
+      return { fieldErrors: { installments: "expense.cardDays" }, values };
+    }
     if (err instanceof LedgerError && err.code.startsWith("benefit")) {
       return { fieldErrors: { categoryId: "expense.benefit" }, values };
     }
@@ -248,6 +260,18 @@ export async function updateExpenseAction(
       redirect("/app");
     if (err instanceof ExpenseError && err.code === "instrument_not_yours") {
       return { fieldErrors: { instrumentId: "expense.method" }, values };
+    }
+    if (
+      err instanceof ExpenseError &&
+      err.code === "installments_need_credit"
+    ) {
+      return {
+        fieldErrors: { installments: "expense.installmentsNeedCredit" },
+        values,
+      };
+    }
+    if (err instanceof ExpenseError && err.code === "card_profile_missing") {
+      return { fieldErrors: { installments: "expense.cardDays" }, values };
     }
     if (err instanceof LedgerError && err.code.startsWith("benefit")) {
       return { fieldErrors: { categoryId: "expense.benefit" }, values };

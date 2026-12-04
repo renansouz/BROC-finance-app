@@ -255,6 +255,47 @@ describe("parsePayment", () => {
   });
 });
 
+describe("parsePayment: cartão de crédito com fechamento e vencimento", () => {
+  const items = (list: unknown[]) => {
+    const f = new FormData();
+    f.set("items", JSON.stringify(list));
+    return parsePayment(f);
+  };
+  const credit = { name: "Crédito", kind: "credit", payer: "me" };
+  it("crédito leva os dois dias", () => {
+    const r = items([{ ...credit, closingDay: 10, dueDay: 20 }]);
+    expect(r).toMatchObject({
+      ok: true,
+      data: { items: [{ closingDay: 10, dueDay: 20 }] },
+    });
+  });
+  it.each([
+    ["sem dias", {}],
+    ["só o fechamento", { closingDay: 10 }],
+    ["só o vencimento", { dueDay: 20 }],
+  ])("crédito %s pede os dois", (_, days) => {
+    const r = items([{ ...credit, ...days }]);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fieldErrors.items).toBe("payment.cardDays");
+  });
+  it.each([
+    [{ closingDay: 0, dueDay: 20 }],
+    [{ closingDay: 10, dueDay: 32 }],
+    [{ closingDay: 1.5, dueDay: 20 }],
+  ])("dia fora de 1 a 31 (%j) é recusado", (days) => {
+    expect(items([{ ...credit, ...days }]).ok).toBe(false);
+  });
+  it("só o crédito tem esses dias", () => {
+    const r = items([
+      { name: "Pix", kind: "pix", payer: "me", closingDay: 10, dueDay: 20 },
+    ]);
+    expect(r.ok).toBe(false);
+  });
+  it("os outros meios seguem sem dias", () => {
+    expect(items([{ name: "Pix", kind: "pix", payer: "me" }]).ok).toBe(true);
+  });
+});
+
 describe("stepPath", () => {
   it.each([
     ["kind", "/comecar"],

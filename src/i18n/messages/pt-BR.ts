@@ -32,6 +32,13 @@ export const ptBR = {
     "expense.date": "Confira a data.",
     "expense.description": "Use até 140 caracteres.",
     "expense.benefit": "VR e VA só valem em alimentação.",
+    "expense.installments": "Escolha o número de parcelas.",
+    "expense.installmentsNeedCredit":
+      "Só dá para parcelar no cartão de crédito.",
+    "expense.cardDays":
+      "Este cartão está sem dia de fechamento e de vencimento. Informe esses dias para parcelar.",
+    "payment.cardDays":
+      "No cartão de crédito, informe o dia do fechamento e o do vencimento da fatura (de 1 a 31).",
     "expense.invalid":
       "Algo no formulário não confere. Confira e tente de novo.",
     "invite.invalid":
@@ -130,6 +137,9 @@ export const ptBR = {
     payerMe: "Individual",
     payerMeHint: "Pago apenas por você.",
     remove: "Remover",
+    closingLabel: "Dia do fechamento da fatura",
+    dueLabel: "Dia do vencimento da fatura",
+    daysHint: "Você encontra os dois na fatura. Use um dia de 1 a 31.",
     empty: "Escolha um tipo acima para adicionar.",
     submit: "Concluir",
   },
@@ -152,6 +162,10 @@ export const ptBR = {
     belongsTo: "De quem é",
     shared: "Nós",
     mine: "Meu",
+    installments: "Parcelas",
+    cash: "À vista",
+    installmentsHint:
+      "O valor total entra no mês da compra. As parcelas aparecem como compromissos dos próximos meses.",
     description: "O que foi? (opcional)",
     descriptionPlaceholder: "Ex.: mercado",
     date: "Data",

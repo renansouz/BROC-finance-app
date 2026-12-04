@@ -9,12 +9,26 @@ import { type PaymentKind, paymentKinds } from "@/domain/payments/kinds";
 import type { Messages } from "@/i18n";
 
 type Payer = "shared" | "me";
-type Item = { key: number; name: string; kind: PaymentKind; payer: Payer };
+type Item = {
+  key: number;
+  name: string;
+  kind: PaymentKind;
+  payer: Payer;
+  closingDay: string;
+  dueDay: string;
+};
 type Props = {
   family: boolean;
   firstName: string;
   copy: Messages["payment"];
   errors: Messages["errors"];
+};
+
+// Dia digitado: inteiro de 1 a 31. Qualquer outra coisa não vai, e o servidor pede
+// os dois dias com a mensagem certa.
+const toDay = (v: string) => {
+  const n = /^\d{1,2}$/.test(v) ? Number(v) : 0;
+  return n >= 1 && n <= 31 ? n : undefined;
 };
 
 // Cada pessoa cadastra só os próprios meios (S-78). Na família, cada meio diz quem
@@ -42,6 +56,8 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
         name: suggest(kind, defaultPayer),
         kind,
         payer: defaultPayer,
+        closingDay: "",
+        dueDay: "",
       },
       ...list,
     ]);
@@ -55,7 +71,15 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
     ? errors[state.fieldErrors.items]
     : undefined;
   const payload = JSON.stringify(
-    items.map(({ name, kind, payer }) => ({ name, kind, payer })),
+    items.map(({ name, kind, payer, closingDay, dueDay }) => ({
+      name,
+      kind,
+      payer,
+      // Os dois dias só existem no crédito. Dia vazio ou inválido não vai.
+      ...(kind === "credit"
+        ? { closingDay: toDay(closingDay), dueDay: toDay(dueDay) }
+        : {}),
+    })),
   );
   const payers: { value: Payer; label: string; hint: string }[] = [
     { value: "shared", label: copy.payerShared, hint: copy.payerSharedHint },
@@ -135,6 +159,38 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
                 className="min-h-12 w-full rounded-xl border-2 border-line bg-bg px-4 text-base text-ink focus-visible:border-primary focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-brand-leaf/40"
               />
             </div>
+            {it.kind === "credit" ? (
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    ["closingDay", copy.closingLabel],
+                    ["dueDay", copy.dueLabel],
+                  ] as const
+                ).map(([field, label]) => (
+                  <div key={field} className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor={`${base}-${it.key}-${field}`}
+                      className="text-sm font-semibold text-ink"
+                    >
+                      {label}
+                    </label>
+                    <input
+                      id={`${base}-${it.key}-${field}`}
+                      value={it[field]}
+                      onChange={(e) =>
+                        update(it.key, { [field]: e.target.value })
+                      }
+                      inputMode="numeric"
+                      maxLength={2}
+                      autoComplete="off"
+                      placeholder="1–31"
+                      className="min-h-12 w-full rounded-xl border-2 border-line bg-bg px-4 text-base text-ink focus-visible:border-primary focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-brand-leaf/40"
+                    />
+                  </div>
+                ))}
+                <p className="col-span-2 text-sm text-muted">{copy.daysHint}</p>
+              </div>
+            ) : null}
             {family ? (
               <fieldset className="flex flex-col gap-1.5">
                 <legend className="pb-1.5 text-sm font-semibold text-ink">

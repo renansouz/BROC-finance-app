@@ -15,6 +15,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import type { Messages } from "@/i18n";
 
 type Option = { value: string; label: string };
+type MethodOption = Option & { credit: boolean };
 export type ExpenseInitial = {
   id: string;
   amount: string;
@@ -23,10 +24,11 @@ export type ExpenseInitial = {
   belongsTo: string;
   purchaseDate: string;
   description: string;
+  installments: string;
 };
 type Props = {
   today: string;
-  methods: Option[];
+  methods: MethodOption[];
   categories: Option[];
   belongsTo: Option[] | null;
   copy: Messages["expense"];
@@ -58,7 +60,9 @@ export function ExpenseForm({
   const [owner, setOwner] = useState(
     v.belongsTo ?? (belongsTo ? "shared" : "me"),
   );
+  const [installments, setInstallments] = useState(v.installments ?? "1");
   const [confirming, setConfirming] = useState(false);
+  const isCredit = methods.find((m) => m.value === method)?.credit ?? false;
   // Uma chave por formulário aberto: reenviar (clique duplo, rede lenta) não duplica.
   const [key] = useState(() => crypto.randomUUID());
   const err = (k: string) => {
@@ -140,6 +144,38 @@ export function ExpenseForm({
           onChange={setMethod}
           error={err("instrumentId")}
         />
+        {isCredit ? (
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="installments"
+              className="text-sm font-semibold text-ink"
+            >
+              {copy.installments}
+            </label>
+            <select
+              id="installments"
+              name="installments"
+              value={installments}
+              onChange={(e) => setInstallments(e.target.value)}
+              aria-describedby="installments-dica"
+              className="min-h-12 w-full rounded-xl border-2 border-line bg-surface px-4 text-base text-ink focus-visible:border-primary focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-brand-leaf/40"
+            >
+              <option value="1">{copy.cash}</option>
+              {Array.from({ length: 23 }, (_, i) => i + 2).map((n) => (
+                <option key={n} value={String(n)}>
+                  {n}x
+                </option>
+              ))}
+            </select>
+            {err("installments") ? (
+              <p className="text-sm text-danger">{err("installments")}</p>
+            ) : (
+              <p id="installments-dica" className="text-sm text-muted">
+                {copy.installmentsHint}
+              </p>
+            )}
+          </div>
+        ) : null}
         {belongsTo ? (
           <ChipGroup
             name="belongsTo"

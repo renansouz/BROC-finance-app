@@ -54,6 +54,7 @@ async function Gate() {
       methods={data.methods.map((x) => ({
         value: x.instrumentId,
         label: x.name,
+        credit: x.instrumentType === "credit_card",
       }))}
       categories={data.categories.map((c) => ({
         value: c.id,

@@ -138,11 +138,20 @@ export function parsePeople(
 
 const paymentItems = z
   .array(
-    z.strictObject({
-      name: z.string().trim().min(1).max(40),
-      kind: z.enum(paymentKinds),
-      payer: z.enum(["me", "shared"]),
-    }),
+    z
+      .strictObject({
+        name: z.string().trim().min(1).max(40),
+        kind: z.enum(paymentKinds),
+        payer: z.enum(["me", "shared"]),
+        closingDay: z.number().int().min(1).max(31).optional(),
+        dueDay: z.number().int().min(1).max(31).optional(),
+      })
+      .refine(
+        (i) =>
+          (i.closingDay === undefined && i.dueDay === undefined) ||
+          i.kind === "credit",
+        "dias só no crédito",
+      ),
   )
   .max(12);
 
@@ -173,6 +182,20 @@ export function parsePayment(
       values: { items: raw },
     };
   }
+  // Crédito precisa dos dois dias: sem eles não dá para saber a fatura da parcela.
+  if (
+    parsed.data.some(
+      (i) =>
+        i.kind === "credit" &&
+        (i.closingDay === undefined || i.dueDay === undefined),
+    )
+  ) {
+    return {
+      ok: false,
+      fieldErrors: { items: "payment.cardDays" },
+      values: { items: raw },
+    };
+  }
   return { ok: true, data: { items: parsed.data } };
 }
 
@@ -183,6 +206,7 @@ export type ExpenseData = {
   belongsTo: string;
   purchaseDate: string;
   description?: string;
+  installments: number;
   key: string;
 };
 type ExpenseField =
@@ -191,7 +215,8 @@ type ExpenseField =
   | "instrumentId"
   | "belongsTo"
   | "purchaseDate"
-  | "description";
+  | "description"
+  | "installments";
 
 // Gasto: o valor chega como texto no formato do Brasil ("1.234,56") e vira centavos.
 export function parseExpense(
@@ -205,6 +230,13 @@ export function parseExpense(
     purchaseDate: text(form, "purchaseDate"),
     description: text(form, "description").trim(),
   };
+  // Sem o campo é à vista. Só números inteiros de 1 a 60 (o resto é recusado).
+  const rawInstallments = form.has("installments")
+    ? text(form, "installments")
+    : "1";
+  const installments = /^\d{1,2}$/.test(rawInstallments)
+    ? Number(rawInstallments)
+    : Number.NaN;
   const key = text(form, "key");
   const fieldErrors: Partial<Record<ExpenseField, ErrorCode>> = {};
   const money = parseMoneyInput(raw.amount);
@@ -224,6 +256,8 @@ export function parseExpense(
     fieldErrors.purchaseDate = "expense.date";
   if (raw.description.length > 140)
     fieldErrors.description = "expense.description";
+  if (!(installments >= 1 && installments <= 60))
+    fieldErrors.installments = "expense.installments";
   if (!validate(key)) fieldErrors.belongsTo ??= "expense.invalid";
   if (Object.keys(fieldErrors).length > 0 || !money.ok) {
     return { ok: false, fieldErrors, values: raw };
@@ -237,6 +271,7 @@ export function parseExpense(
       belongsTo: raw.belongsTo,
       purchaseDate: raw.purchaseDate,
       ...(raw.description ? { description: raw.description } : {}),
+      installments,
       key,
     },
   };

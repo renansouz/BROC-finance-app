@@ -56,10 +56,15 @@ async function Gate({ params }: Pick<PageProps<"/app/gasto/[id]">, "params">) {
   const others = data.people.filter((p) => p.memberId !== house.memberId);
   return (
     <ExpenseForm
+      // O Next guarda a tela anterior ao navegar. Sem esta chave, reabrir o mesmo
+      // gasto depois de editar mostrava os valores velhos (achado no teste de
+      // navegador): a chave muda com os dados e o formulário nasce de novo.
+      key={JSON.stringify(expense)}
       today={todayIn(house)}
       methods={data.methods.map((x) => ({
         value: x.instrumentId,
         label: x.name,
+        credit: x.instrumentType === "credit_card",
       }))}
       categories={data.categories.map((c) => ({
         value: c.id,
@@ -89,6 +94,7 @@ async function Gate({ params }: Pick<PageProps<"/app/gasto/[id]">, "params">) {
         belongsTo: expense.belongsTo,
         purchaseDate: expense.purchaseDate,
         description: expense.description ?? "",
+        installments: String(expense.installments),
       }}
     />
   );
