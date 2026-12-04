@@ -136,3 +136,17 @@ export function listPaymentMethods(tx: Tx) {
     )
     .orderBy(instruments.id);
 }
+
+// Os meios de uma pessoa (os que ela pode escolher ao anotar um gasto, S-78).
+export function listMyPaymentMethods(tx: Tx, memberId: string) {
+  return tx
+    .select({
+      instrumentId: instruments.id,
+      name: instruments.name,
+      instrumentType: instruments.type,
+    })
+    .from(instruments)
+    .innerJoin(holders, eq(holders.id, instruments.holderId))
+    .where(and(isNull(instruments.deletedAt), eq(holders.memberId, memberId)))
+    .orderBy(instruments.id);
+}
