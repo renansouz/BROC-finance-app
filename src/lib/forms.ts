@@ -1,6 +1,9 @@
+import { validate } from "uuid";
 import { z } from "zod";
 import { paymentKinds } from "@/domain/payments/kinds";
 import type { ErrorCode } from "@/i18n";
+import { isValidCalendarDate } from "@/lib/dates";
+import { parseMoneyInput } from "@/lib/money";
 
 // Validação dos formulários. Devolve códigos de erro, não texto: a tela traduz com
 // o catálogo do idioma da pessoa (S-70). A senha nunca volta para o formulário.
@@ -161,4 +164,70 @@ export function parsePayment(
     };
   }
   return { ok: true, data: { items: parsed.data } };
+}
+
+export type ExpenseData = {
+  amountMinor: number;
+  categoryId: string;
+  instrumentId: string;
+  belongsTo: string;
+  purchaseDate: string;
+  description?: string;
+  key: string;
+};
+type ExpenseField =
+  | "amount"
+  | "categoryId"
+  | "instrumentId"
+  | "belongsTo"
+  | "purchaseDate"
+  | "description";
+
+// Gasto: o valor chega como texto no formato do Brasil ("1.234,56") e vira centavos.
+export function parseExpense(
+  form: FormData,
+): FormResult<ExpenseData, ExpenseField> {
+  const raw = {
+    amount: text(form, "amount"),
+    categoryId: text(form, "categoryId"),
+    instrumentId: text(form, "instrumentId"),
+    belongsTo: text(form, "belongsTo"),
+    purchaseDate: text(form, "purchaseDate"),
+    description: text(form, "description").trim(),
+  };
+  const key = text(form, "key");
+  const fieldErrors: Partial<Record<ExpenseField, ErrorCode>> = {};
+  const money = parseMoneyInput(raw.amount);
+  if (!money.ok || money.cents <= 0) fieldErrors.amount = "expense.amount";
+  if (!validate(raw.categoryId)) fieldErrors.categoryId = "expense.category";
+  if (!validate(raw.instrumentId)) fieldErrors.instrumentId = "expense.method";
+  if (
+    !(
+      raw.belongsTo === "shared" ||
+      raw.belongsTo === "me" ||
+      validate(raw.belongsTo)
+    )
+  ) {
+    fieldErrors.belongsTo = "expense.invalid";
+  }
+  if (!isValidCalendarDate(raw.purchaseDate))
+    fieldErrors.purchaseDate = "expense.date";
+  if (raw.description.length > 140)
+    fieldErrors.description = "expense.description";
+  if (!validate(key)) fieldErrors.belongsTo ??= "expense.invalid";
+  if (Object.keys(fieldErrors).length > 0 || !money.ok) {
+    return { ok: false, fieldErrors, values: raw };
+  }
+  return {
+    ok: true,
+    data: {
+      amountMinor: money.cents,
+      categoryId: raw.categoryId,
+      instrumentId: raw.instrumentId,
+      belongsTo: raw.belongsTo,
+      purchaseDate: raw.purchaseDate,
+      ...(raw.description ? { description: raw.description } : {}),
+      key,
+    },
+  };
 }

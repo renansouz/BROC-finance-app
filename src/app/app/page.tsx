@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOutAction } from "@/app/actions";
 import { Mascot } from "@/components/mascot";
-import { Button } from "@/components/ui/button";
+import { buttonClass } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
 import { fill, getMessages } from "@/i18n";
+import { dayLabel, monthName } from "@/lib/day-label";
+import { formatMoney } from "@/lib/money";
 import { stepPath } from "@/lib/onboarding";
-import { currentStep, firstName, requireUser } from "@/lib/session";
+import {
+  currentStep,
+  firstName,
+  monthOf,
+  requireUser,
+  todayIn,
+} from "@/lib/session";
 
 export const metadata: Metadata = {
   title: getMessages().app.metaTitle,
@@ -15,10 +24,10 @@ export const metadata: Metadata = {
 };
 
 // Casca do app: o topo aparece na hora; o que depende da sessão chega em streaming.
-export default function AppHome() {
+export default function AppHome({ searchParams }: PageProps<"/app">) {
   const m = getMessages();
   return (
-    <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+    <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)]">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <header className="flex min-h-12 items-center justify-between">
           <Wordmark className="text-2xl text-ink" />
@@ -42,23 +51,33 @@ export default function AppHome() {
             </div>
           }
         >
-          <Home />
+          <Home searchParams={searchParams} />
         </Suspense>
       </div>
     </main>
   );
 }
 
-async function Home() {
+async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
   const m = getMessages();
   const user = await requireUser();
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
+  const { anotado } = await searchParams;
+  const today = todayIn(house);
+  const month = today.slice(0, 7);
+  const { items, totalMinor } = await monthOf(house, month);
   const family = house.kind === "family";
+  const money = (v: number) =>
+    formatMoney(v, { currency: house.currency, locale: house.locale });
+  const categoryLabel = (key: string | null, name: string | null) =>
+    key ? m.categories[key as keyof typeof m.categories] : (name ?? "");
+  const days = Map.groupBy(items, (i) => i.purchaseDate);
+
   return (
     <>
-      <section className="pt-[clamp(0.75rem,3dvh,1.5rem)] pb-[clamp(1rem,4dvh,2rem)] animate-rise">
+      <section className="pt-[clamp(0.75rem,3dvh,1.5rem)] pb-[clamp(0.75rem,3dvh,1.5rem)] animate-rise">
         {family ? (
           <p className="text-sm font-semibold text-muted">{house.name}</p>
         ) : null}
@@ -66,30 +85,92 @@ async function Home() {
           {fill(m.app.hello, { name: firstName(user.name) })}
         </h1>
       </section>
-      <section
-        aria-labelledby="vazio"
-        className="flex flex-col items-center gap-3 rounded-2xl border-2 border-line bg-surface px-5 py-[clamp(1.25rem,4dvh,2rem)] text-center animate-rise [animation-delay:80ms]"
-      >
-        <Mascot
-          pose="feliz"
-          size={132}
-          fluid="h-[min(15dvh,156px)]"
-          className="animate-float"
-        />
-        <h2 id="vazio" className="font-display text-xl font-bold text-ink">
-          {m.app.emptyTitle}
-        </h2>
-        <p className="text-base text-muted [@media(max-height:600px)]:text-sm">
-          {family ? m.app.emptyFamily : m.app.emptyIndividual}
+
+      {anotado ? (
+        <p
+          role="status"
+          className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-ink animate-rise"
+        >
+          <Mascot pose="dando-joia" size={36} />
+          {m.expense.saved}
         </p>
-      </section>
-      <div className="mt-auto pt-6">
-        <Button disabled aria-describedby="em-breve">
+      ) : null}
+
+      {items.length === 0 ? (
+        <section
+          aria-labelledby="vazio"
+          className="flex flex-col items-center gap-3 rounded-2xl border-2 border-line bg-surface px-5 py-[clamp(1.25rem,4dvh,2rem)] text-center animate-rise [animation-delay:80ms]"
+        >
+          <Mascot
+            pose="feliz"
+            size={132}
+            fluid="h-[min(15dvh,156px)]"
+            className="animate-float"
+          />
+          <h2 id="vazio" className="font-display text-xl font-bold text-ink">
+            {m.app.emptyTitle}
+          </h2>
+          <p className="text-base text-muted [@media(max-height:600px)]:text-sm">
+            {family ? m.app.emptyFamily : m.app.emptyIndividual}
+          </p>
+        </section>
+      ) : (
+        <section
+          aria-labelledby="mes"
+          className="flex flex-col gap-4 animate-rise"
+        >
+          <div className="rounded-2xl bg-brand-forest px-5 py-4 text-white">
+            <h2 id="mes" className="text-sm font-semibold text-white/70">
+              {fill(m.month.total, { month: monthName(month, house.locale) })}
+            </h2>
+            <p className="font-display text-[clamp(1.9rem,9vw,2.5rem)] font-bold tabular-nums">
+              {money(totalMinor)}
+            </p>
+          </div>
+          {[...days].map(([date, rows]) => (
+            <div key={date} className="flex flex-col gap-1">
+              <h3 className="px-1 text-xs font-semibold tracking-wide text-muted uppercase">
+                {dayLabel(date, today, house.locale, m.month)}
+              </h3>
+              <ul className="divide-y divide-line overflow-hidden rounded-2xl border-2 border-line bg-surface">
+                {rows.map((r) => (
+                  <li key={r.id} className="flex items-center gap-3 px-4 py-3">
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-base font-semibold text-ink">
+                        {r.description ??
+                          categoryLabel(r.categoryKey, r.categoryName)}
+                      </span>
+                      <span className="truncate text-sm text-muted">
+                        {[
+                          r.description
+                            ? categoryLabel(r.categoryKey, r.categoryName)
+                            : null,
+                          r.instrumentName,
+                          family
+                            ? r.ownership === "shared"
+                              ? m.month.shared
+                              : firstName(r.ownerName ?? "")
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-semibold text-ink tabular-nums">
+                      {money(r.amountMinor)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <div className="sticky bottom-0 -mx-5 mt-auto bg-gradient-to-t from-bg via-bg to-bg/0 px-5 pt-6 pb-[max(env(safe-area-inset-bottom),0.25rem)]">
+        <Link href="/app/lancar" className={buttonClass("primary")}>
           {m.app.addExpense}
-        </Button>
-        <p id="em-breve" className="pt-2 text-center text-sm text-muted">
-          {m.common.soon}
-        </p>
+        </Link>
       </div>
     </>
   );

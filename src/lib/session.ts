@@ -3,12 +3,16 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { withUser } from "@/db/with-user";
 import { withWorkspace } from "@/db/with-workspace";
+import { listMonth } from "@/domain/expenses/service";
 import {
+  listCategories,
   listMyHouses,
   listPeople,
   onboardingStep,
 } from "@/domain/households/service";
+import { listMyPaymentMethods } from "@/domain/payments/service";
 import { getAuth } from "@/lib/auth-server";
+import { toCalendarDate } from "@/lib/dates";
 
 export type CurrentUser = { id: string; name: string };
 
@@ -41,4 +45,26 @@ export function currentStep(userId: string) {
 
 export function peopleOf(workspaceId: string) {
   return withWorkspace(getDb(), workspaceId, (tx) => listPeople(tx));
+}
+
+type House = { workspaceId: string; memberId: string; timezone: string };
+
+// Tudo o que a tela de lançar precisa, numa transação só da casa.
+export function expenseFormData(house: House) {
+  return withWorkspace(getDb(), house.workspaceId, async (tx) => ({
+    methods: await listMyPaymentMethods(tx, house.memberId),
+    categories: await listCategories(tx),
+    people: await listPeople(tx),
+  }));
+}
+
+export function monthOf(house: House, month: string) {
+  return withWorkspace(getDb(), house.workspaceId, (tx) =>
+    listMonth(tx, month),
+  );
+}
+
+// "Hoje" no fuso da casa, não no do servidor.
+export function todayIn(house: House) {
+  return toCalendarDate(new Date(), house.timezone);
 }

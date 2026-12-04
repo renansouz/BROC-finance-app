@@ -4,15 +4,18 @@ import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
+import { ExpenseError, recordExpense } from "@/domain/expenses/service";
 import {
   addPeople,
   createFirstHouse,
   onboardingStep,
 } from "@/domain/households/service";
+import { LedgerError } from "@/domain/ledger/service";
 import { createPaymentMethods } from "@/domain/payments/service";
 import type { ErrorCode } from "@/i18n";
 import { getAuth } from "@/lib/auth-server";
 import {
+  parseExpense,
   parsePayment,
   parsePeople,
   parseSignIn,
@@ -121,7 +124,7 @@ export async function startAction(
 }
 
 // A casa vem sempre da sessão, nunca do formulário: ninguém grava na casa de outro.
-async function sessionHouse(expected: "people" | "payment") {
+async function sessionHouse(expected: "people" | "payment" | "done") {
   const h = await headers();
   const session = await getAuth().api.getSession({ headers: h });
   if (!session) redirect("/entrar");
@@ -173,6 +176,37 @@ export async function paymentAction(
     };
   }
   redirect("/app");
+}
+
+// Anotar gasto. Quem anota e a casa vêm da sessão (FR-21).
+export async function expenseAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const parsed = parseExpense(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await recordExpense(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      parsed.data,
+    );
+  } catch (err) {
+    const values = Object.fromEntries(
+      [...form.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]),
+    );
+    if (err instanceof ExpenseError && err.code === "instrument_not_yours") {
+      return { fieldErrors: { instrumentId: "expense.method" }, values };
+    }
+    if (err instanceof LedgerError && err.code.startsWith("benefit")) {
+      return { fieldErrors: { categoryId: "expense.benefit" }, values };
+    }
+    logUnexpected("gasto", err);
+    return { formError: "system", values };
+  }
+  redirect("/app?anotado=1");
 }
 
 export async function signOutAction() {
