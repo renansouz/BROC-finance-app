@@ -35,6 +35,7 @@ describe("cadastro e login (F2-10)", () => {
     ctx = await resetTestDatabase();
     auth = createAuth(ctx.db, {
       secret: "segredo-so-de-teste-0123456789-abcdefghij",
+      quiet: true,
       baseURL: "http://localhost:3000",
     });
   });

@@ -15,7 +15,7 @@ type AuthDb = Parameters<typeof drizzleAdapter>[0];
 // Senha com no mínimo 10 caracteres: são contas financeiras (S-54, PROPOSED).
 export function createAuth(
   db: AuthDb,
-  config: { secret: string; baseURL: string },
+  config: { secret: string; baseURL: string; quiet?: boolean },
   plugins: BetterAuthPlugin[] = [],
 ) {
   return betterAuth({
@@ -37,6 +37,8 @@ export function createAuth(
       maxPasswordLength: 128,
     },
     // LGPD: nada sai para a Better Auth. Já é o padrão; fica explícito.
+    // Nos testes de erro esperado (senha errada etc.), só erros de verdade aparecem.
+    logger: { level: config.quiet ? "error" : "warn" },
     telemetry: { enabled: false },
     plugins,
   });

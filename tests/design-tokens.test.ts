@@ -20,11 +20,14 @@ describe("globals.css segue a paleta", () => {
     expect(split).toBeGreaterThan(0);
   });
 
-  it.each(keys)("modo claro: %s", (key) => {
-    expect(lightPart).toContain(`${cssVarName(key)}: ${palette.light[key]};`);
-  });
-
-  it.each(keys)("modo escuro: %s", (key) => {
-    expect(darkPart).toContain(`${cssVarName(key)}: ${palette.dark[key]};`);
+  // Um teste por modo: se faltar cor, a lista mostra exatamente quais.
+  it.each([
+    ["claro", lightPart, palette.light],
+    ["escuro", darkPart, palette.dark],
+  ] as const)("modo %s declara toda a paleta", (_, part, colors) => {
+    const missing = keys.filter(
+      (k) => !part.includes(`${cssVarName(k)}: ${colors[k]};`),
+    );
+    expect(missing).toEqual([]);
   });
 });

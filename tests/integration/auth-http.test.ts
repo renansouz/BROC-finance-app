@@ -45,6 +45,7 @@ describe("rota /api/auth com cookie (F2-10)", () => {
     ctx = await resetTestDatabase();
     const auth = createAuth(ctx.db, {
       secret: "segredo-so-de-teste-0123456789-abcdefghij",
+      quiet: true,
       baseURL: ORIGIN,
     });
     handler = toNextJsHandler(auth);

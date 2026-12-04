@@ -17,9 +17,12 @@ describe("cores da marca", () => {
     });
   });
 
-  it.each(Object.entries(brand))("globals.css declara %s", (key, value) => {
-    const name = `--brand-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
-    expect(css).toContain(`${name}: ${value};`);
+  it("globals.css declara todas", () => {
+    const missing = Object.entries(brand).filter(([key, value]) => {
+      const name = `--brand-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+      return !css.includes(`${name}: ${value};`);
+    });
+    expect(missing).toEqual([]);
   });
 
   it("lima sobre floresta serve para texto (4,5 ou mais)", () => {
