@@ -27,6 +27,8 @@ export const auditLog = pgTable(
     operation: text("operation").notNull(),
     oldData: jsonb("old_data"),
     newData: jsonb("new_data"),
+    // Quem mudou (membro da casa). Vazio quando a mudança não veio de uma pessoa logada.
+    actorMemberId: uuid("actor_member_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

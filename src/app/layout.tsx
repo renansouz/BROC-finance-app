@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { getLocale } from "@/i18n";
+import { APPLE_ICON_SIZE } from "@/lib/pwa";
 import { display, mono, sans } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "BROC.",
+  applicationName: "BROC.",
+  icons: { apple: `/pwa-icon/${APPLE_ICON_SIZE}` },
+  appleWebApp: { capable: true, title: "BROC.", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

@@ -74,7 +74,7 @@ export const ptBR = {
   home: {
     titleLine1: "Seu dinheiro,",
     titleLine2: "em ordem.",
-    lead: "Anote cada gasto em segundos. No fim do mês, o BROC mostra para onde foi cada real e quem deve quanto a quem.",
+    lead: "Anote cada gasto em segundos. No fim do mês, o BROC mostra para onde foi cada real.",
     signUp: "Criar conta",
     signIn: "Já tenho conta",
   },
@@ -108,7 +108,7 @@ export const ptBR = {
     individualHint: "Só os seus gastos, organizados por categoria e por mês.",
     familyLabel: "Em casal ou família",
     familyHint:
-      "Os gastos de quem mora junto. No fim do mês, o BROC mostra quem deve quanto a quem.",
+      "Os gastos de quem mora junto. No fim do mês, o BROC mostra para onde foi cada real.",
     next: "Continuar",
     familyTitle: "Qual o nome da família?",
     familyName: "Nome da família",
@@ -226,7 +226,7 @@ export const ptBR = {
     loading: "Abrindo os seus gastos…",
     emptyTitle: "Nenhum gasto anotado ainda.",
     emptyFamily:
-      "Quando você lançar o primeiro, ele aparece aqui. No fim do mês, o BROC soma por categoria, por pessoa e mostra quem deve quanto a quem.",
+      "Quando você lançar o primeiro, ele aparece aqui. No fim do mês, o BROC soma por categoria e por pessoa.",
     emptyIndividual:
       "Quando você lançar o primeiro, ele aparece aqui. No fim do mês, o BROC soma tudo por categoria.",
     addExpense: "Lançar gasto",
@@ -244,6 +244,14 @@ export const ptBR = {
     invalidTitle: "Convite indisponível",
     toHome: "Ir para o início",
     backToStart: "Voltar ao começo",
+  },
+  install: {
+    title: "Instale o BROC. no celular",
+    lead: "Abre direto, em tela cheia, como um app.",
+    button: "Instalar",
+    iosSteps:
+      "No iPhone: toque em Compartilhar e depois em Adicionar à Tela de Início.",
+    dismiss: "Agora não",
   },
   sheet: {
     metaTitle: "Importar planilha | BROC.",
@@ -438,6 +446,8 @@ export const ptBR = {
     title: "Convidar para a família",
     lead: "Gere um link e envie por onde preferir: WhatsApp, mensagem, e-mail. Cada link vale para uma pessoa, uma única vez.",
     generate: "Gerar link para {name}",
+    revoke: "Cancelar o convite de {name}",
+    openNote: "Há um link aberto para {name}.",
     regenerate: "Gerar novo link",
     linkLabel: "Link do convite",
     copy: "Copiar link",

@@ -10,7 +10,12 @@ import {
   transactions,
   workspaces,
 } from "@/db/schema";
-import { type Db, type Tx, withWorkspace } from "@/db/with-workspace";
+import {
+  type Db,
+  type Tx,
+  withActor,
+  withWorkspace,
+} from "@/db/with-workspace";
 import { ownerFor, recordExpenseIn } from "@/domain/expenses/service";
 import { addMonths, isValidCalendarDate, toCalendarDate } from "@/lib/dates";
 import { newId } from "@/lib/ids";
@@ -119,7 +124,7 @@ export async function createBill(
   today: string,
 ): Promise<{ id: string }> {
   const data = billInput.parse(raw);
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     if (data.instrumentId) await ownInstrument(tx, actor, data.instrumentId);
     const owner = await ownerFor(tx, actor, data.belongsTo);
     const ruleId = newId();
@@ -190,7 +195,7 @@ export async function payBill(
   raw: unknown,
 ): Promise<{ id: string; created: boolean }> {
   const data = payInput.parse(raw);
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`bill:${data.billId}`}, 0))`,
     );
@@ -273,7 +278,7 @@ export async function setBillSkipped(
   skipped: boolean,
 ) {
   if (!validate(billId)) throw new BillError("bill_not_found");
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     const [bill] = await tx
       .select({ status: plannedBills.status })
       .from(plannedBills)
@@ -316,7 +321,7 @@ export async function updateBill(
   today: string,
 ) {
   const data = billInput.parse(raw);
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     await ownRule(tx, actor, ruleId);
     if (data.instrumentId) await ownInstrument(tx, actor, data.instrumentId);
     const owner = await ownerFor(tx, actor, data.belongsTo);
@@ -371,7 +376,7 @@ export async function updateBill(
 
 // Excluir a regra: o previsto que sobrou some; o que já foi pago (e virou gasto) fica.
 export async function deleteBill(db: Db, actor: Actor, ruleId: string) {
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     await ownRule(tx, actor, ruleId);
     await tx
       .update(recurrenceRules)

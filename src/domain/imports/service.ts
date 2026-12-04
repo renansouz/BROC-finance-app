@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { validate } from "uuid";
 import { importBatches, transactions } from "@/db/schema";
-import { type Db, type Tx, withWorkspace } from "@/db/with-workspace";
+import { type Db, type Tx, withActor } from "@/db/with-workspace";
 import { ExpenseError, recordExpenseIn } from "@/domain/expenses/service";
 import { listCategories, listPeople } from "@/domain/households/service";
 import { LedgerError } from "@/domain/ledger/service";
@@ -88,7 +88,7 @@ export async function importSheet(
     return { ok: false, reason: "sheet", error: sheet.error, line: sheet.line };
   const fileHash = hashOf(input.text);
   try {
-    return await withWorkspace(db, actor.workspaceId, async (tx) => {
+    return await withActor(db, actor, async (tx) => {
       const ctx = await contextFor(
         tx,
         actor,
@@ -181,7 +181,7 @@ export async function listImports(tx: Tx, memberId: string, limit = 5) {
 // Desfazer o lote inteiro: os lançamentos ficam como excluídos (nada some de verdade).
 export async function undoImport(db: Db, actor: Actor, batchId: string) {
   if (!validate(batchId)) throw new ImportError("batch_not_found");
-  await withWorkspace(db, actor.workspaceId, async (tx) => {
+  await withActor(db, actor, async (tx) => {
     const done = await tx
       .update(importBatches)
       .set({ undoneAt: new Date() })

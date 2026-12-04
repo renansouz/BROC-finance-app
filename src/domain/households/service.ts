@@ -9,7 +9,12 @@ import {
   workspaces,
 } from "@/db/schema";
 import { withUser } from "@/db/with-user";
-import { type Db, type Tx, withWorkspace } from "@/db/with-workspace";
+import {
+  type Db,
+  type Tx,
+  withActor,
+  withWorkspace,
+} from "@/db/with-workspace";
 import { newId } from "@/lib/ids";
 
 const createHouseInput = z.strictObject({
@@ -251,7 +256,7 @@ export async function renameMember(
   rawName: string,
 ) {
   const name = personName.parse(rawName);
-  await withWorkspace(db, actor.workspaceId, async (tx) => {
+  await withActor(db, actor, async (tx) => {
     await tx
       .update(members)
       .set({ displayName: name })

@@ -34,7 +34,7 @@ export default function Inicio() {
           </h1>
           <p className="max-w-xs text-[clamp(0.95rem,4.2vw,1.125rem)] text-white/75 animate-rise [animation-delay:80ms]">
             Anote cada gasto em segundos. No fim do mês, o BROC mostra para onde
-            foi cada real e quem deve quanto a quem.
+            foi cada real.
           </p>
         </div>
         <div className="flex flex-col gap-3 animate-rise [animation-delay:160ms]">

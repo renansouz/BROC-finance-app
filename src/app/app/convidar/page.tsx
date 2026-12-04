@@ -2,11 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { revokeInviteAction } from "@/app/actions";
 import { Mascot } from "@/components/mascot";
 import { Wordmark } from "@/components/wordmark";
 import { fill, getMessages } from "@/i18n";
 import { stepPath } from "@/lib/onboarding";
-import { currentStep, firstName, peopleOf, requireUser } from "@/lib/session";
+import {
+  currentStep,
+  firstName,
+  openInvitesOf,
+  peopleOf,
+  requireUser,
+} from "@/lib/session";
 import { InviteCard } from "./card";
 
 export const metadata: Metadata = {
@@ -53,6 +60,7 @@ async function Gate() {
   const waiting = (await peopleOf(current.house.workspaceId)).filter(
     (p) => !p.hasLogin,
   );
+  const open = new Set(await openInvitesOf(current.house.workspaceId));
   return (
     <>
       <section className="pt-[clamp(0.75rem,3dvh,1.5rem)] pb-4 animate-rise">
@@ -79,6 +87,20 @@ async function Gate() {
                   name: p.displayName,
                 })}
               />
+              {open.has(p.memberId) ? (
+                <form action={revokeInviteAction} className="mt-1">
+                  <input type="hidden" name="memberId" value={p.memberId} />
+                  <p className="px-1 text-sm text-muted">
+                    {fill(m.inviteManage.openNote, { name: p.displayName })}
+                  </p>
+                  <button
+                    type="submit"
+                    className="min-h-11 rounded-full px-3 text-sm font-semibold text-muted hover:text-danger focus-visible:outline-3 focus-visible:outline-brand-leaf"
+                  >
+                    {fill(m.inviteManage.revoke, { name: p.displayName })}
+                  </button>
+                </form>
+              ) : null}
             </li>
           ))}
         </ul>

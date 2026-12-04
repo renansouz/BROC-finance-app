@@ -7,7 +7,7 @@ import {
   instruments,
   transactions,
 } from "@/db/schema";
-import { type Db, type Tx, withWorkspace } from "@/db/with-workspace";
+import { type Db, type Tx, withActor } from "@/db/with-workspace";
 import { createTransaction } from "@/domain/ledger/service";
 import { isValidCalendarDate } from "@/lib/dates";
 
@@ -66,7 +66,7 @@ export async function recordBenefitCredit(
 ): Promise<{ id: string; created: boolean }> {
   const data = creditInput.parse(raw);
   const idempotencyKey = `benefit-credit:${data.key}`;
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${idempotencyKey}, 0))`,
     );
@@ -140,7 +140,7 @@ export async function deleteBenefitCredit(
   creditId: string,
 ) {
   if (!validate(creditId)) throw new BenefitError("credit_not_found");
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     const done = await tx
       .update(transactions)
       .set({ deletedAt: new Date() })

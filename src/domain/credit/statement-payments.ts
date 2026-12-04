@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { validate } from "uuid";
 import { z } from "zod";
 import { financialAccounts, transfers } from "@/db/schema";
-import { type Db, withWorkspace } from "@/db/with-workspace";
+import { type Db, withActor } from "@/db/with-workspace";
 import { createTransfer } from "@/domain/ledger/service";
 import { isValidCalendarDate } from "@/lib/dates";
 import { listStatements } from "./statements";
@@ -44,7 +44,7 @@ export async function payStatement(
 ): Promise<{ id: string; created: boolean }> {
   const data = input.parse(raw);
   const idempotencyKey = `statement-payment:${data.key}`;
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${idempotencyKey}, 0))`,
     );

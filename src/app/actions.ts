@@ -41,6 +41,7 @@ import {
   acceptInvite,
   createInvite,
   InviteError,
+  revokeInvite,
 } from "@/domain/invites/service";
 import { LedgerError } from "@/domain/ledger/service";
 import { createPaymentMethods } from "@/domain/payments/service";
@@ -700,4 +701,21 @@ export async function undoImportAction(form: FormData) {
     redirect("/app/importar");
   }
   redirect("/app/importar?desfeita=1");
+}
+
+// Cancelar o link aberto de uma pessoa. Quem cancela e a casa vêm da sessão.
+export async function revokeInviteAction(form: FormData) {
+  const house = await sessionHouse("done");
+  try {
+    await revokeInvite(
+      getDb(),
+      house.workspaceId,
+      house.memberId,
+      form.get("memberId")?.toString() ?? "",
+    );
+  } catch (err) {
+    if (!(err instanceof InviteError)) logUnexpected("cancelar-convite", err);
+    redirect("/app/convidar");
+  }
+  redirect("/app/convidar?cancelado=1");
 }

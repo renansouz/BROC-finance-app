@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { invites, members, workspaces } from "@/db/schema";
 import type { Db, Tx } from "@/db/with-workspace";
-import { withWorkspace } from "@/db/with-workspace";
+import { withActor } from "@/db/with-workspace";
 import { newId } from "@/lib/ids";
 
 // Convite por link (S-79): o link leva a uma pessoa que já está na casa sem login
@@ -37,7 +37,7 @@ export async function createInvite(
   actorMemberId: string,
   memberId: string,
 ): Promise<{ token: string; expiresAt: Date }> {
-  return withWorkspace(db, workspaceId, async (tx) => {
+  return withActor(db, { workspaceId, memberId: actorMemberId }, async (tx) => {
     const [actor] = await tx
       .select({ userId: members.userId })
       .from(members)
@@ -192,5 +192,41 @@ export async function acceptInvite(
       .where(eq(invites.id, invite.id));
 
     return { workspaceId: found.workspaceId, memberId: found.memberId };
+  });
+}
+
+// Pessoas da casa com convite aberto (link gerado, não usado e ainda dentro do prazo).
+export async function listOpenInvites(tx: Tx): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ memberId: invites.memberId })
+    .from(invites)
+    .where(and(isNull(invites.acceptedAt), gt(invites.expiresAt, sql`now()`)));
+  return rows.map((r) => r.memberId);
+}
+
+// Cancelar o link aberto de uma pessoa (G3-03). O link já entregue passa a valer como
+// inválido, igual a um link que nunca existiu. Sem convite aberto, não faz nada.
+export async function revokeInvite(
+  db: Db,
+  workspaceId: string,
+  actorMemberId: string,
+  memberId: string,
+): Promise<void> {
+  await withActor(db, { workspaceId, memberId: actorMemberId }, async (tx) => {
+    const [actor] = await tx
+      .select({ userId: members.userId })
+      .from(members)
+      .where(and(eq(members.id, actorMemberId), isNull(members.deletedAt)));
+    if (!actor?.userId) throw new InviteError("forbidden");
+    await tx
+      .update(invites)
+      .set({ expiresAt: sql`now()` })
+      .where(
+        and(
+          eq(invites.memberId, memberId),
+          isNull(invites.acceptedAt),
+          gt(invites.expiresAt, sql`now()`),
+        ),
+      );
   });
 }

@@ -12,7 +12,7 @@ import {
   transactions,
   workspaces,
 } from "@/db/schema";
-import { type Db, type Tx, withWorkspace } from "@/db/with-workspace";
+import { type Db, type Tx, withActor } from "@/db/with-workspace";
 import {
   installmentSchedule,
   MAX_INSTALLMENTS,
@@ -70,9 +70,7 @@ export async function recordExpense(
   raw: unknown,
 ): Promise<{ id: string; created: boolean }> {
   const data = input.parse(raw);
-  return withWorkspace(db, actor.workspaceId, (tx) =>
-    recordExpenseIn(tx, actor, data),
-  );
+  return withActor(db, actor, (tx) => recordExpenseIn(tx, actor, data));
 }
 
 export type ExpenseInput = z.infer<typeof input>;
@@ -246,7 +244,7 @@ export async function updateExpense(
 ) {
   if (!validate(id)) throw new ExpenseError("expense_not_found");
   const data = editInput.parse(raw);
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     const [current] = await tx
       .select({ id: transactions.id })
       .from(transactions)
@@ -306,7 +304,7 @@ export async function updateExpense(
 // Exclusão lógica (FR-28): some da lista e do total; o registro e a auditoria ficam.
 export async function deleteExpense(db: Db, actor: Actor, id: string) {
   if (!validate(id)) throw new ExpenseError("expense_not_found");
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     const done = await tx
       .update(transactions)
       .set({ deletedAt: new Date() })
@@ -470,7 +468,7 @@ export async function refundExpense(
 ): Promise<{ id: string; created: boolean }> {
   const data = refundInput.parse(raw);
   const idempotencyKey = `refund:${data.key}`;
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
+  return withActor(db, actor, async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${idempotencyKey}, 0))`,
     );

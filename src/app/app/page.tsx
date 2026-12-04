@@ -20,6 +20,7 @@ import {
   requireUser,
   todayIn,
 } from "@/lib/session";
+import { InstallHint } from "./install-hint";
 
 export const metadata: Metadata = {
   title: getMessages().app.metaTitle,
@@ -94,6 +95,8 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
           {fill(m.app.hello, { name: firstName(user.name) })}
         </h1>
       </section>
+
+      <InstallHint copy={m.install} />
 
       {waiting ? (
         <p className="mb-4 flex items-center justify-between gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-2 text-sm text-ink animate-rise">

@@ -13,6 +13,7 @@ export async function withWorkspace<T>(
   db: Db,
   workspaceId: string,
   fn: (tx: Tx) => Promise<T>,
+  memberId?: string,
 ): Promise<T> {
   if (!validate(workspaceId)) {
     throw new RangeError("withWorkspace espera o id da casa como UUID");
@@ -22,6 +23,24 @@ export async function withWorkspace<T>(
     await tx.execute(
       sql`select set_config('app.workspace_id', ${workspaceId}, true)`,
     );
+    // Quem está agindo: o gatilho da auditoria grava isso em cada linha que mudar.
+    if (memberId) {
+      if (!validate(memberId)) {
+        throw new RangeError("withWorkspace espera o id do membro como UUID");
+      }
+      await tx.execute(
+        sql`select set_config('app.member_id', ${memberId}, true)`,
+      );
+    }
     return fn(tx);
   });
+}
+
+// O mesmo, em nome de uma pessoa da casa (G3-02).
+export function withActor<T>(
+  db: Db,
+  actor: { workspaceId: string; memberId: string },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return withWorkspace(db, actor.workspaceId, fn, actor.memberId);
 }

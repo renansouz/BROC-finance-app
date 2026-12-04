@@ -14,6 +14,7 @@ import {
   onboardingStep,
 } from "@/domain/households/service";
 import { listImports } from "@/domain/imports/service";
+import { listOpenInvites } from "@/domain/invites/service";
 import {
   listMyPaymentMethods,
   listPaymentMethods,
@@ -152,4 +153,9 @@ export function importsOf(house: House) {
     batches: await listImports(tx, house.memberId),
     methods: await listMyPaymentMethods(tx, house.memberId),
   }));
+}
+
+// Quem na casa tem um convite aberto (link gerado e ainda não usado).
+export function openInvitesOf(workspaceId: string) {
+  return withWorkspace(getDb(), workspaceId, (tx) => listOpenInvites(tx));
 }
