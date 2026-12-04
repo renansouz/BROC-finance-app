@@ -53,7 +53,11 @@ export function StartForm({ firstName, copy, errors }: Props) {
   ];
 
   return (
-    <form action={action} noValidate className="flex flex-1 flex-col gap-5">
+    <form
+      action={action}
+      noValidate
+      className="flex flex-1 flex-col gap-[clamp(0.75rem,2.5dvh,1.25rem)]"
+    >
       <input type="hidden" name="kind" value={kind ?? ""} />
       <FormMessage>
         {state.formError ? errors[state.formError] : undefined}
@@ -61,7 +65,7 @@ export function StartForm({ firstName, copy, errors }: Props) {
 
       {step === 1 ? (
         <>
-          <header className="flex flex-col gap-2 pt-8 animate-rise">
+          <header className="flex flex-col gap-2 pt-[clamp(0.75rem,4dvh,2rem)] animate-rise">
             <p className="text-base font-semibold text-muted">
               {fill(copy.greeting, { name: firstName })}
             </p>
@@ -78,7 +82,7 @@ export function StartForm({ firstName, copy, errors }: Props) {
               <label
                 key={o.value}
                 style={{ animationDelay: `${80 + i * 60}ms` }}
-                className="flex min-h-24 cursor-pointer items-center gap-4 rounded-2xl border-2 border-b-4 border-line bg-surface p-4 transition-[transform,border-color] duration-150 animate-rise active:translate-y-0.5 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:outline-3 has-focus-visible:outline-brand-leaf motion-reduce:transition-none"
+                className="flex min-h-[clamp(4.5rem,14dvh,6rem)] cursor-pointer items-center gap-4 rounded-2xl border-2 border-b-4 border-line bg-surface p-4 transition-[transform,border-color] duration-150 animate-rise active:translate-y-0.5 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:outline-3 has-focus-visible:outline-brand-leaf motion-reduce:transition-none"
               >
                 <input
                   type="radio"
@@ -93,7 +97,9 @@ export function StartForm({ firstName, copy, errors }: Props) {
                   <span className="font-display text-lg font-bold text-ink">
                     {o.label}
                   </span>
-                  <span className="text-sm text-muted">{o.hint}</span>
+                  <span className="text-sm text-muted [@media(max-height:600px)]:text-xs">
+                    {o.hint}
+                  </span>
                 </span>
               </label>
             ))}
@@ -117,8 +123,8 @@ export function StartForm({ firstName, copy, errors }: Props) {
         </>
       ) : (
         <>
-          <header className="flex flex-col gap-3 pt-8 animate-rise">
-            <Mascot pose="celebrando" size={88} />
+          <header className="flex flex-col gap-3 pt-[clamp(0.75rem,4dvh,2rem)] animate-rise">
+            <Mascot pose="celebrando" size={88} fluid="h-[min(12dvh,104px)]" />
             <h1 className="font-display text-3xl font-bold leading-tight text-ink">
               {copy.familyTitle}
             </h1>

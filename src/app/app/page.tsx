@@ -58,23 +58,28 @@ async function Home() {
   const family = house.kind === "family";
   return (
     <>
-      <section className="pt-6 pb-8 animate-rise">
+      <section className="pt-[clamp(0.75rem,3dvh,1.5rem)] pb-[clamp(1rem,4dvh,2rem)] animate-rise">
         {family ? (
           <p className="text-sm font-semibold text-muted">{house.name}</p>
         ) : null}
-        <h1 className="font-display text-4xl font-bold leading-tight text-ink">
+        <h1 className="font-display text-[clamp(1.9rem,8.5vw,2.25rem)] font-bold leading-tight text-ink">
           {fill(m.app.hello, { name: firstName(user.name) })}
         </h1>
       </section>
       <section
         aria-labelledby="vazio"
-        className="flex flex-col items-center gap-4 rounded-2xl border-2 border-line bg-surface px-6 py-8 text-center animate-rise [animation-delay:80ms]"
+        className="flex flex-col items-center gap-3 rounded-2xl border-2 border-line bg-surface px-5 py-[clamp(1.25rem,4dvh,2rem)] text-center animate-rise [animation-delay:80ms]"
       >
-        <Mascot pose="feliz" size={132} className="animate-float" />
+        <Mascot
+          pose="feliz"
+          size={132}
+          fluid="h-[min(15dvh,156px)]"
+          className="animate-float"
+        />
         <h2 id="vazio" className="font-display text-xl font-bold text-ink">
           {m.app.emptyTitle}
         </h2>
-        <p className="text-base text-muted">
+        <p className="text-base text-muted [@media(max-height:600px)]:text-sm">
           {family ? m.app.emptyFamily : m.app.emptyIndividual}
         </p>
       </section>

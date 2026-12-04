@@ -30,25 +30,32 @@ type Props = {
   size: number;
   priority?: boolean;
   className?: string;
+  // Altura que acompanha a tela (ex.: "h-[min(28dvh,240px)]"). A largura vira auto.
+  fluid?: string;
 };
 
 // size é a largura em px; a altura sai da proporção da pose.
+// O CSS fixa as duas dimensões: sem isso, o height:auto do Tailwind recalcula a
+// altura com casas decimais e ela nunca bate com a declarada.
 // Decorativo: o texto da tela já diz tudo, então alt vazio.
 export function Mascot({
   pose,
   size,
   priority = false,
   className = "",
+  fluid,
 }: Props) {
   const [w, h] = POSES[pose];
+  const height = Math.round((size * h) / w);
   return (
     <Image
       src={`/broc/${pose}.webp`}
       alt=""
       width={size}
-      height={Math.round((size * h) / w)}
+      height={height}
       priority={priority}
-      className={`select-none ${className}`}
+      style={fluid ? undefined : { width: size, height }}
+      className={`shrink-0 select-none object-contain ${fluid ? `${fluid} w-auto` : ""} ${className}`}
       draggable={false}
     />
   );

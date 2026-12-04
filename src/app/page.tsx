@@ -19,19 +19,20 @@ export default function Inicio() {
       />
       <div className="relative mx-auto flex w-full max-w-sm flex-1 flex-col">
         <Wordmark tone="dark" className="text-2xl" />
-        <div className="flex flex-1 flex-col items-center justify-center gap-6 py-8 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-[clamp(0.75rem,2.5dvh,1.5rem)] py-[clamp(0.5rem,3dvh,2rem)] text-center">
           <Mascot
             pose="acenando"
             size={220}
             priority
+            fluid="h-[min(30dvh,260px)]"
             className="animate-float drop-shadow-[0_24px_32px_rgba(0,0,0,0.35)]"
           />
-          <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-[-0.02em] animate-rise">
+          <h1 className="font-display text-[clamp(2.1rem,10vw,3rem)] font-extrabold leading-[1.02] tracking-[-0.02em] animate-rise">
             {m.titleLine1}
             <br />
             <span className="text-brand-lime">{m.titleLine2}</span>
           </h1>
-          <p className="max-w-xs text-lg text-white/75 animate-rise [animation-delay:80ms]">
+          <p className="max-w-xs text-[clamp(0.95rem,4.2vw,1.125rem)] text-white/75 animate-rise [animation-delay:80ms]">
             Anote cada gasto em segundos. No fim do mês, o BROC mostra para onde
             foi cada real e quem deve quanto a quem.
           </p>

@@ -26,9 +26,13 @@ export function PeopleForm({ copy, errors }: Props) {
     : undefined;
 
   return (
-    <form action={action} noValidate className="flex flex-1 flex-col gap-5">
-      <header className="flex flex-col gap-3 pt-8 animate-rise">
-        <Mascot pose="celebrando" size={88} />
+    <form
+      action={action}
+      noValidate
+      className="flex flex-1 flex-col gap-[clamp(0.75rem,2.5dvh,1.25rem)]"
+    >
+      <header className="flex flex-col gap-3 pt-[clamp(0.75rem,4dvh,2rem)] animate-rise">
+        <Mascot pose="celebrando" size={88} fluid="h-[min(12dvh,104px)]" />
         <h1 className="font-display text-3xl font-bold leading-tight text-ink">
           {copy.title}
         </h1>

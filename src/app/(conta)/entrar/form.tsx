@@ -26,7 +26,11 @@ export function SignInForm({ next, copy, common, errors }: Props) {
     return c ? errors[c] : undefined;
   };
   return (
-    <form action={action} noValidate className="flex flex-1 flex-col gap-5">
+    <form
+      action={action}
+      noValidate
+      className="flex flex-1 flex-col gap-[clamp(0.75rem,2.5dvh,1.25rem)]"
+    >
       <input type="hidden" name="next" value={next ?? ""} />
       <FormMessage>
         {state.formError ? errors[state.formError] : undefined}
