@@ -106,6 +106,15 @@ async function Content({
           </span>
           <span className="text-sm text-muted">{m.account.importHint}</span>
         </Link>
+        <Link
+          href="/app/conta/categorias"
+          className="flex min-h-14 flex-col justify-center rounded-2xl border-2 border-line bg-surface px-4 py-2 hover:border-primary focus-visible:outline-3 focus-visible:outline-brand-leaf"
+        >
+          <span className="text-sm font-semibold text-ink">
+            {m.account.categoriesLink}
+          </span>
+          <span className="text-sm text-muted">{m.account.categoriesHint}</span>
+        </Link>
       </section>
       <form action={signOutAction} className="mt-8">
         <button

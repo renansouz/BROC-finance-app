@@ -124,15 +124,10 @@ describe("importar planilha no padrão do BROC (E10)", () => {
     expect(ok).toMatchObject({ ok: true, imported: 1 });
   });
 
-  it("as regras do VR valem na importação: VR fora de alimentação recusa o arquivo", async () => {
+  it("o VR aceita qualquer categoria na importação (S-93)", async () => {
     const f = await family();
     const r = await f.run(`${H}\n05/12/2026;Lazer;Nós;Cinema;45,00;VR Renan`);
-    expect(r).toEqual({ ok: false, reason: "rules", line: 2 });
-    expect(await f.batches()).toEqual([]);
-    const food = await f.run(
-      `${H}\n05/12/2026;Alimentação;Nós;Mercado;45,00;VR Renan`,
-    );
-    expect(food).toMatchObject({ ok: true, imported: 1 });
+    expect(r).toMatchObject({ ok: true, imported: 1 });
   });
 
   it("o mesmo arquivo não entra duas vezes, mesmo com outra quebra de linha", async () => {

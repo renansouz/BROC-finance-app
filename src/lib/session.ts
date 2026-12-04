@@ -75,6 +75,10 @@ export function expenseFormData(house: House) {
   }));
 }
 
+export function categoriesOf(workspaceId: string) {
+  return withWorkspace(getDb(), workspaceId, (tx) => listCategories(tx));
+}
+
 export function monthOf(house: House, month: string) {
   return withWorkspace(getDb(), house.workspaceId, (tx) =>
     listMonth(tx, month),

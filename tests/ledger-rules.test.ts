@@ -8,8 +8,6 @@ import {
 
 const vr = { type: "benefit", restricted: true } as const;
 const checking = { type: "checking", restricted: false } as const;
-const food = { benefitAllowed: true };
-const leisure = { benefitAllowed: false };
 
 describe("FR-17: fronteira da casa", () => {
   it("Pix entre contas da casa é transferência", () => {
@@ -31,45 +29,31 @@ describe("FR-17: fronteira da casa", () => {
 
 describe("FR-18: conta de benefício (VR)", () => {
   it("o crédito mensal do VR é benefit_credit", () => {
-    expect(checkBenefitRules(vr, "benefit_credit", null)).toEqual({ ok: true });
+    expect(checkBenefitRules(vr, "benefit_credit")).toEqual({ ok: true });
   });
 
   it("o VR não aceita salário, receita genérica nem cashback", () => {
     for (const kind of ["salary", "income", "cashback"] as const) {
-      expect(checkBenefitRules(vr, kind, null)).toEqual({
+      expect(checkBenefitRules(vr, kind)).toEqual({
         ok: false,
         code: "benefit_kind_not_allowed",
       });
     }
   });
 
-  it("o VR aceita despesa em categoria permitida", () => {
-    expect(checkBenefitRules(vr, "expense", food)).toEqual({ ok: true });
-  });
-
-  it("o VR recusa despesa em categoria não permitida", () => {
-    expect(checkBenefitRules(vr, "expense", leisure)).toEqual({
-      ok: false,
-      code: "benefit_category_not_allowed",
-    });
-  });
-
-  it("o VR recusa despesa sem categoria", () => {
-    expect(checkBenefitRules(vr, "expense", null)).toEqual({
-      ok: false,
-      code: "benefit_category_not_allowed",
-    });
+  it("o VR aceita despesa, com qualquer categoria ou sem (S-93)", () => {
+    expect(checkBenefitRules(vr, "expense")).toEqual({ ok: true });
   });
 
   it("benefit_credit só existe em conta de benefício", () => {
-    expect(checkBenefitRules(checking, "benefit_credit", null)).toEqual({
+    expect(checkBenefitRules(checking, "benefit_credit")).toEqual({
       ok: false,
       code: "benefit_credit_requires_benefit_account",
     });
   });
 
   it("conta comum aceita despesa em qualquer categoria", () => {
-    expect(checkBenefitRules(checking, "expense", leisure)).toEqual({
+    expect(checkBenefitRules(checking, "expense")).toEqual({
       ok: true,
     });
   });

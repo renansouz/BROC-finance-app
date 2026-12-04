@@ -19,6 +19,12 @@ import {
   updateBill,
 } from "@/domain/bills/service";
 import {
+  addCategory,
+  CategoryError,
+  removeCategory,
+  renameCategory,
+} from "@/domain/categories/service";
+import {
   payStatement,
   StatementPaymentError,
 } from "@/domain/credit/statement-payments";
@@ -219,7 +225,8 @@ export async function paymentAction(
       values: { items: JSON.stringify(parsed.data.items) },
     };
   }
-  redirect("/app");
+  // Quem criou a casa revê as categorias uma vez, antes de começar (S-94).
+  redirect(house.role === "owner" ? "/comecar/categorias" : "/app");
 }
 
 // Anotar gasto. Quem anota e a casa vêm da sessão (FR-21).
@@ -793,4 +800,95 @@ export async function resetPasswordAction(
     return { formError: "system" };
   }
   redirect("/entrar?senha=1");
+}
+
+// Categorias da casa (E13). A tela de origem vem de uma lista fixa, nunca do formulário.
+const CATEGORY_PAGES = {
+  comecar: "/comecar/categorias",
+  conta: "/app/conta/categorias",
+} as const;
+
+function categoryBack(form: FormData) {
+  const from = form.get("from");
+  return from === "comecar" ? CATEGORY_PAGES.comecar : CATEGORY_PAGES.conta;
+}
+
+function categoryError(err: unknown): ErrorCode | null {
+  if (!(err instanceof CategoryError)) return null;
+  switch (err.code) {
+    case "invalid_name":
+      return "category.invalid";
+    case "name_taken":
+      return "category.taken";
+    case "too_many":
+      return "category.tooMany";
+    case "last_category":
+      return "category.last";
+    default:
+      return "category.gone";
+  }
+}
+
+// Os nomes das categorias padrão ficam fora do banco; o nome novo não pode repetir.
+function defaultCategoryNames() {
+  return Object.values(getMessages().categories);
+}
+
+async function categoryActor() {
+  const house = await sessionHouse("done");
+  return { workspaceId: house.workspaceId, memberId: house.memberId };
+}
+
+export async function addCategoryAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const actor = await categoryActor();
+  const name = String(form.get("name") ?? "");
+  try {
+    await addCategory(getDb(), actor, name, defaultCategoryNames());
+  } catch (err) {
+    const code = categoryError(err);
+    if (code) return { fieldErrors: { name: code }, values: { name } };
+    logUnexpected("categoria-nova", err);
+    return { formError: "system", values: { name } };
+  }
+  redirect(categoryBack(form));
+}
+
+export async function renameCategoryAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const actor = await categoryActor();
+  const id = String(form.get("id") ?? "");
+  const name = String(form.get("name") ?? "");
+  if (!validate(id)) return { fieldErrors: { name: "category.gone" } };
+  try {
+    await renameCategory(getDb(), actor, id, name, defaultCategoryNames());
+  } catch (err) {
+    const code = categoryError(err);
+    if (code) return { fieldErrors: { name: code }, values: { name } };
+    logUnexpected("categoria-nome", err);
+    return { formError: "system", values: { name } };
+  }
+  redirect(categoryBack(form));
+}
+
+export async function removeCategoryAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const actor = await categoryActor();
+  const id = String(form.get("id") ?? "");
+  if (!validate(id)) return { formError: "category.gone" };
+  try {
+    await removeCategory(getDb(), actor, id);
+  } catch (err) {
+    const code = categoryError(err);
+    if (code) return { formError: code };
+    logUnexpected("categoria-tirar", err);
+    return { formError: "system" };
+  }
+  redirect(categoryBack(form));
 }

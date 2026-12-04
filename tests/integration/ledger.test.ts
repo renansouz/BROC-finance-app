@@ -269,7 +269,7 @@ describe("ledger no Postgres (F2-17)", () => {
       ).rejects.toMatchObject({ code: "benefit_kind_not_allowed" });
     });
 
-    it("o VR aceita supermercado e recusa lazer", async () => {
+    it("o VR aceita despesa em qualquer categoria (S-93)", async () => {
       await inHouse(benefit, (tx) =>
         createTransaction(tx, actor(benefit, benefit.renan), {
           kind: "expense",
@@ -279,17 +279,15 @@ describe("ledger no Postgres (F2-17)", () => {
           categoryId: benefit.food,
         }),
       );
-      await expect(
-        inHouse(benefit, (tx) =>
-          createTransaction(tx, actor(benefit, benefit.renan), {
-            kind: "expense",
-            amountMinor: 10000,
-            purchaseDate: "2026-11-06",
-            accountId: benefit.vr,
-            categoryId: benefit.leisure,
-          }),
-        ),
-      ).rejects.toMatchObject({ code: "benefit_category_not_allowed" });
+      await inHouse(benefit, (tx) =>
+        createTransaction(tx, actor(benefit, benefit.renan), {
+          kind: "expense",
+          amountMinor: 10000,
+          purchaseDate: "2026-11-06",
+          accountId: benefit.vr,
+          categoryId: benefit.leisure,
+        }),
+      );
     });
 
     it("benefit_credit em conta comum é recusado", async () => {

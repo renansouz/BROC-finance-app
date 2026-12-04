@@ -264,7 +264,7 @@ export async function updateExpense(
       .where(eq(financialAccounts.id, mine.accountId))
       .limit(1);
     const [category] = await tx
-      .select({ benefitAllowed: categories.benefitAllowed })
+      .select({ id: categories.id })
       .from(categories)
       .where(
         and(eq(categories.id, data.categoryId), isNull(categories.deletedAt)),
@@ -275,7 +275,7 @@ export async function updateExpense(
     if (!category)
       throw new LedgerError("category_not_found", "categoria não existe");
     // As mesmas regras do VR do ledger valem na edição.
-    const check = checkBenefitRules(account, "expense", category);
+    const check = checkBenefitRules(account, "expense");
     if (!check.ok)
       throw new LedgerError(check.code, `regra do benefício: ${check.code}`);
     await tx

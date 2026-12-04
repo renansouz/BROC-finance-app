@@ -14,10 +14,10 @@ export function classifyMovement(from: Side, to: Side): MovementClass {
   throw new RangeError("movimento sem nenhuma ponta na casa");
 }
 
-// FR-18: o que a conta de benefício (VR) aceita.
+// FR-18 (S-93): o que a conta de benefício (VR) aceita. Despesa vale em qualquer
+// categoria: o VR também paga higiene, limpeza e saúde no mercado.
 export type BenefitRuleCode =
   | "benefit_kind_not_allowed"
-  | "benefit_category_not_allowed"
   | "benefit_credit_requires_benefit_account";
 
 export type BenefitCheck = { ok: true } | { ok: false; code: BenefitRuleCode };
@@ -32,7 +32,6 @@ const BENEFIT_ACCOUNT_KINDS = new Set<EntryKind>([
 export function checkBenefitRules(
   account: { type: AccountType; restricted: boolean },
   kind: EntryKind,
-  category: { benefitAllowed: boolean } | null,
 ): BenefitCheck {
   if (kind === "benefit_credit" && account.type !== "benefit") {
     return { ok: false, code: "benefit_credit_requires_benefit_account" };
@@ -40,9 +39,6 @@ export function checkBenefitRules(
   if (account.type !== "benefit") return { ok: true };
   if (!BENEFIT_ACCOUNT_KINDS.has(kind)) {
     return { ok: false, code: "benefit_kind_not_allowed" };
-  }
-  if (kind === "expense" && !category?.benefitAllowed) {
-    return { ok: false, code: "benefit_category_not_allowed" };
   }
   return { ok: true };
 }

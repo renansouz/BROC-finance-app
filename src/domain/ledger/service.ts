@@ -173,7 +173,6 @@ export async function createTransaction(
     throw new LedgerError("account_not_found", "conta não existe");
   }
 
-  let category: { benefitAllowed: boolean } | null = null;
   if (input.categoryId !== undefined) {
     const [row] = await tx
       .select()
@@ -189,10 +188,9 @@ export async function createTransaction(
     if (!row) {
       throw new LedgerError("category_not_found", "categoria não existe");
     }
-    category = { benefitAllowed: row.benefitAllowed };
   }
 
-  const check = checkBenefitRules(account, input.kind, category);
+  const check = checkBenefitRules(account, input.kind);
   if (!check.ok) {
     throw new LedgerError(check.code, `regra do benefício: ${check.code}`);
   }

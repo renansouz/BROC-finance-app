@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AutoDismiss } from "@/components/auto-dismiss";
 import { Avatar } from "@/components/avatar";
 import { Mascot } from "@/components/mascot";
 import { buttonClass } from "@/components/ui/button";
@@ -71,6 +72,13 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         : estornado
           ? m.expense.refunded
           : null;
+  const noticeParam = anotado
+    ? "anotado"
+    : atualizado
+      ? "atualizado"
+      : excluido
+        ? "excluido"
+        : "estornado";
   const today = todayIn(house);
   const month = today.slice(0, 7);
   const { items, totalMinor } = await monthOf(house, month);
@@ -140,13 +148,13 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
       </nav>
 
       {notice ? (
-        <p
-          role="status"
+        <AutoDismiss
+          param={noticeParam}
           className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-ink animate-rise"
         >
           <Mascot pose="dando-joia" size={36} />
           {notice}
-        </p>
+        </AutoDismiss>
       ) : null}
 
       {items.length === 0 ? (

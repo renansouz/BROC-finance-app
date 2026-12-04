@@ -13,8 +13,8 @@ import { isValidCalendarDate } from "@/lib/dates";
 
 // VR e VA (E7): recarga mensal e saldo, separados do dinheiro livre (FR-19). Só quem
 // tem um meio de VR vê e mexe nisso; quem não tem não tem nenhuma seção sobre o VR.
-// A recarga não é receita nem consumo: só enche o saldo do VR. O gasto no VR continua
-// sendo gasto de alimentação, como qualquer outro.
+// A recarga não é receita nem consumo: só enche o saldo do VR. O gasto no VR vale em
+// qualquer categoria (S-93), como qualquer outro gasto.
 
 type Actor = { workspaceId: string; memberId: string };
 

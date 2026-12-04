@@ -13,7 +13,6 @@ import {
   listCategories,
   listPeople,
 } from "@/domain/households/service";
-import { LedgerError } from "@/domain/ledger/service";
 import {
   createPaymentMethods,
   listPaymentMethods,
@@ -135,18 +134,17 @@ describe("anotar gasto (E3)", () => {
     );
   });
 
-  it("VR só em alimentação (regra do benefício)", async () => {
+  it("VR vale para qualquer categoria, não só alimentação (S-93)", async () => {
     const f = await family();
-    await expect(
-      recordExpense(ctx.db, f.actor, {
-        ...base(f),
-        instrumentId: f.method("VR Renan"),
-        categoryId: f.cat("leisure"),
-      }),
-    ).rejects.toBeInstanceOf(LedgerError);
     await recordExpense(ctx.db, f.actor, {
       ...base(f),
       instrumentId: f.method("VR Renan"),
+      categoryId: f.cat("leisure"),
+    });
+    await recordExpense(ctx.db, f.actor, {
+      ...base(f),
+      instrumentId: f.method("VR Renan"),
+      categoryId: f.cat("health"),
     });
   });
 
@@ -297,7 +295,7 @@ describe("editar e excluir gasto (F2-29)", () => {
     );
   });
 
-  it("as regras valem na edição: meio de outra pessoa e VR fora de alimentação", async () => {
+  it("as regras valem na edição: o meio tem que ser seu, e o VR aceita qualquer categoria", async () => {
     const f = await family();
     const { id } = await recordExpense(ctx.db, f.actor, base(f));
     await expect(
@@ -308,17 +306,15 @@ describe("editar e excluir gasto (F2-29)", () => {
         edit(f, { instrumentId: f.method("Pix Nicole") }),
       ),
     ).rejects.toThrow("instrument_not_yours");
-    await expect(
-      updateExpense(
-        ctx.db,
-        f.actor,
-        id,
-        edit(f, {
-          instrumentId: f.method("VR Renan"),
-          categoryId: f.cat("leisure"),
-        }),
-      ),
-    ).rejects.toBeInstanceOf(LedgerError);
+    await updateExpense(
+      ctx.db,
+      f.actor,
+      id,
+      edit(f, {
+        instrumentId: f.method("VR Renan"),
+        categoryId: f.cat("leisure"),
+      }),
+    );
   });
 
   it("excluir tira da lista e do total, sem apagar o registro (exclusão lógica)", async () => {
