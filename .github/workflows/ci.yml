@@ -30,3 +30,35 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  db:
+    # Testes no Postgres: isolamento por casa (RLS), ledger, auditoria e login.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: broc
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: broc_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U broc -d broc_dev"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Valores só de teste, públicos de propósito: o banco existe apenas durante o job.
+      - run: printf 'POSTGRES_USER=broc\nPOSTGRES_PASSWORD=ci-only-not-a-secret\nPOSTGRES_DB=broc_dev\nBETTER_AUTH_SECRET=ci-only-not-a-secret-but-long-enough-32\nBETTER_AUTH_URL=http://localhost:3000\n' > .env
+      - run: pnpm test:db
