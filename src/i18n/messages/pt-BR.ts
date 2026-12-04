@@ -34,6 +34,9 @@ export const ptBR = {
     "expense.benefit": "VR e VA só valem em alimentação.",
     "expense.invalid":
       "Algo no formulário não confere. Confira e tente de novo.",
+    "invite.invalid":
+      "Este convite expirou ou já foi usado. Peça um novo link para quem convidou.",
+    "invite.alreadyMember": "Esta conta já faz parte dessa família.",
     "auth.invalid": "E-mail ou senha não conferem.",
     "auth.tooMany":
       "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
@@ -178,6 +181,36 @@ export const ptBR = {
     emptyIndividual:
       "Quando você lançar o primeiro, ele aparece aqui. No fim do mês, o BROC soma tudo por categoria.",
     addExpense: "Lançar gasto",
+    inviteBanner: "Há pessoas da família sem acesso.",
+    inviteCta: "Convidar",
+  },
+  invite: {
+    metaTitle: "Convite | BROC.",
+    title: "{inviter} convidou você.",
+    lead: "Você entra em {house} como {person}. Os seus gastos e as suas formas de pagamento ficam no seu nome.",
+    createAccount: "Criar conta e entrar",
+    haveAccount: "Já tenho conta",
+    connectedAs: "Você está conectado como {name}.",
+    accept: "Entrar na família",
+    invalidTitle: "Convite indisponível",
+    toHome: "Ir para o início",
+    backToStart: "Voltar ao começo",
+  },
+  inviteManage: {
+    metaTitle: "Convidar | BROC.",
+    title: "Convidar para a família",
+    lead: "Gere um link e envie por onde preferir: WhatsApp, mensagem, e-mail. Cada link vale para uma pessoa, uma única vez.",
+    generate: "Gerar link para {name}",
+    regenerate: "Gerar novo link",
+    linkLabel: "Link do convite",
+    copy: "Copiar link",
+    share: "Compartilhar",
+    copied: "Link copiado.",
+    whatsapp: "Enviar pelo WhatsApp",
+    whatsappText: "{inviter} convidou você para o BROC. Entre por aqui: {link}",
+    expires: "Vale por 7 dias. Um novo link cancela o anterior.",
+    everyoneIn: "Todas as pessoas da família já têm acesso.",
+    back: "Voltar",
   },
 } as const;
 

@@ -15,11 +15,18 @@ import {
   createFirstHouse,
   onboardingStep,
 } from "@/domain/households/service";
+import {
+  acceptInvite,
+  createInvite,
+  InviteError,
+} from "@/domain/invites/service";
 import { LedgerError } from "@/domain/ledger/service";
 import { createPaymentMethods } from "@/domain/payments/service";
 import type { ErrorCode } from "@/i18n";
+import { parseAuthEnv } from "@/lib/auth-config";
 import { getAuth } from "@/lib/auth-server";
 import {
+  afterSignUpPath,
   parseExpense,
   parsePayment,
   parsePeople,
@@ -50,6 +57,7 @@ export async function signUpAction(
   if (!parsed.ok)
     return { fieldErrors: parsed.fieldErrors, values: parsed.values };
   const { name, email, password } = parsed.data;
+  const after = afterSignUpPath(form.get("next")?.toString());
   try {
     const h = await headers();
     await getAuth().api.signUpEmail({
@@ -70,7 +78,7 @@ export async function signUpAction(
     logUnexpected("cadastro", err);
     return { formError: "system", values: { name, email } };
   }
-  redirect("/comecar");
+  redirect(after);
 }
 
 export async function signInAction(
@@ -270,4 +278,57 @@ export async function signOutAction() {
   const h = await headers();
   await getAuth().api.signOut({ headers: h });
   redirect("/entrar");
+}
+
+// Estado do cartão de convite de cada pessoa: o link aparece depois de gerado.
+export type InviteState = { link?: string; formError?: ErrorCode };
+
+// Gerar o link. Quem convida e a casa vêm da sessão; o formulário só diz para quem.
+export async function createInviteAction(
+  _: InviteState,
+  form: FormData,
+): Promise<InviteState> {
+  const house = await sessionHouse("done");
+  const memberId = form.get("memberId")?.toString() ?? "";
+  try {
+    const { token } = await createInvite(
+      getDb(),
+      house.workspaceId,
+      house.memberId,
+      memberId,
+    );
+    const { baseURL } = parseAuthEnv(process.env);
+    return { link: `${baseURL}/convite/${token}` };
+  } catch (err) {
+    if (!(err instanceof InviteError)) logUnexpected("convite", err);
+    return { formError: "system" };
+  }
+}
+
+// Aceitar é um POST de propósito: abrir o link (inclusive a prévia que o WhatsApp
+// busca sozinha) nunca gasta o convite.
+export async function acceptInviteAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const h = await headers();
+  const session = await getAuth().api.getSession({ headers: h });
+  if (!session) redirect("/entrar");
+  const token = form.get("token")?.toString() ?? "";
+  try {
+    await acceptInvite(getDb(), session.user.id, token);
+  } catch (err) {
+    if (err instanceof InviteError) {
+      return {
+        formError:
+          err.code === "already_member"
+            ? "invite.alreadyMember"
+            : "invite.invalid",
+      };
+    }
+    logUnexpected("aceitar-convite", err);
+    return { formError: "system" };
+  }
+  const current = await onboardingStep(getDb(), session.user.id);
+  redirect(stepPath(current.step));
 }

@@ -14,6 +14,7 @@ import {
   currentStep,
   firstName,
   monthOf,
+  peopleOf,
   requireUser,
   todayIn,
 } from "@/lib/session";
@@ -76,6 +77,9 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
   const month = today.slice(0, 7);
   const { items, totalMinor } = await monthOf(house, month);
   const family = house.kind === "family";
+  const waiting = family
+    ? (await peopleOf(house.workspaceId)).some((p) => !p.hasLogin)
+    : false;
   const money = (v: number) =>
     formatMoney(v, { currency: house.currency, locale: house.locale });
   const categoryLabel = (key: string | null, name: string | null) =>
@@ -92,6 +96,18 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
           {fill(m.app.hello, { name: firstName(user.name) })}
         </h1>
       </section>
+
+      {waiting ? (
+        <p className="mb-4 flex items-center justify-between gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-2 text-sm text-ink animate-rise">
+          {m.app.inviteBanner}
+          <Link
+            href="/app/convidar"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+          >
+            {m.app.inviteCta}
+          </Link>
+        </p>
+      ) : null}
 
       {notice ? (
         <p

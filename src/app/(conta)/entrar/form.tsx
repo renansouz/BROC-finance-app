@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 import { type FormState, signInAction } from "@/app/actions";
+import { NextField, NextLink } from "@/components/next-param";
 import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -10,13 +10,12 @@ import { FormMessage } from "@/components/ui/form-message";
 import type { Messages } from "@/i18n";
 
 type Props = {
-  next?: string;
   copy: Messages["signIn"];
   common: Messages["common"];
   errors: Messages["errors"];
 };
 
-export function SignInForm({ next, copy, common, errors }: Props) {
+export function SignInForm({ copy, common, errors }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     signInAction,
     {},
@@ -31,7 +30,7 @@ export function SignInForm({ next, copy, common, errors }: Props) {
       noValidate
       className="flex flex-1 flex-col gap-[clamp(0.75rem,2.5dvh,1.25rem)]"
     >
-      <input type="hidden" name="next" value={next ?? ""} />
+      <NextField />
       <FormMessage>
         {state.formError ? errors[state.formError] : undefined}
       </FormMessage>
@@ -60,12 +59,12 @@ export function SignInForm({ next, copy, common, errors }: Props) {
         </Button>
         <p className="text-center text-sm text-muted">
           {copy.noAccount}{" "}
-          <Link
+          <NextLink
             href="/cadastrar"
             className="font-semibold text-primary underline-offset-4 hover:underline"
           >
             {copy.signUpLink}
-          </Link>
+          </NextLink>
         </p>
       </div>
     </form>

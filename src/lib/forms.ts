@@ -92,11 +92,21 @@ export const parseSignIn = (f: FormData) =>
 export const parseStart = (f: FormData) =>
   run(startSchema, f, ["kind", "name"], ["kind", "name"]);
 
+// Link de convite: /convite/ + token de 43 caracteres (32 bytes em base64url).
+const INVITE_PATH = /^\/convite\/[A-Za-z0-9_-]{43}$/;
+
+// Depois de criar a conta: segue o convite se veio de um, senão começa a casa nova.
+export function afterSignUpPath(value: string | null | undefined): string {
+  const next = safeNext(value);
+  return INVITE_PATH.test(next) ? next : "/comecar";
+}
+
 // Para onde voltar depois de entrar. Só caminhos do próprio app: nada de outro
 // site (//golpe.com, https://...) nem de telas fora de /app.
 export function safeNext(value: string | null | undefined): string {
   if (!value?.startsWith("/") || value.startsWith("//")) return "/app";
   if (value.includes("\\")) return "/app";
+  if (INVITE_PATH.test(value)) return value;
   if (
     value !== "/app" &&
     !value.startsWith("/app/") &&

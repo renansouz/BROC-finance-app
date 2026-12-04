@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 import { type FormState, signUpAction } from "@/app/actions";
+import { NextField, NextLink } from "@/components/next-param";
 import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -30,6 +30,7 @@ export function SignUpForm({ copy, common, errors }: Props) {
       noValidate
       className="flex flex-1 flex-col gap-[clamp(0.75rem,2.5dvh,1.25rem)]"
     >
+      <NextField />
       <FormMessage>
         {state.formError ? errors[state.formError] : undefined}
       </FormMessage>
@@ -69,12 +70,12 @@ export function SignUpForm({ copy, common, errors }: Props) {
         </Button>
         <p className="text-center text-sm text-muted">
           {copy.hasAccount}{" "}
-          <Link
+          <NextLink
             href="/entrar"
             className="font-semibold text-primary underline-offset-4 hover:underline"
           >
             {copy.signInLink}
-          </Link>
+          </NextLink>
         </p>
       </div>
     </form>

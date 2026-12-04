@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ptBR } from "@/i18n/messages/pt-BR";
 import {
+  afterSignUpPath,
   parsePayment,
   parsePeople,
   parseSignIn,
@@ -133,6 +134,10 @@ describe("safeNext (evita redirecionar para fora do app)", () => {
   it.each([
     ["/app", "/app"],
     ["/app/gastos?mes=2026-12", "/app/gastos?mes=2026-12"],
+    [
+      "/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    ],
   ])("aceita %s", (input, out) => {
     expect(safeNext(input)).toBe(out);
   });
@@ -146,9 +151,27 @@ describe("safeNext (evita redirecionar para fora do app)", () => {
     ["/entrar"],
     ["/application"],
     ["javascript:alert(1)"],
+    ["/convite/curto"],
+    ["/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/extra"],
+    ["/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA?x=1"],
+    ["/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
   ])("recusa %s e volta para /app", (input) => {
     expect(safeNext(input)).toBe("/app");
   });
+});
+
+describe("afterSignUpPath (para onde vai quem acabou de criar a conta)", () => {
+  it("segue o convite quando veio de um", () => {
+    expect(
+      afterSignUpPath("/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
+    ).toBe("/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+  });
+  it.each([[null], [""], ["/app"], ["https://golpe.com"], ["/convite/x"]])(
+    "sem convite válido (%s) começa a casa nova",
+    (input) => {
+      expect(afterSignUpPath(input)).toBe("/comecar");
+    },
+  );
 });
 
 describe("parsePeople", () => {
