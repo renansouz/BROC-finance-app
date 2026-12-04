@@ -5,8 +5,6 @@ import { withWorkspace } from "@/db/with-workspace";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 
@@ -20,7 +18,7 @@ async function newUser(email: string) {
   return id;
 }
 
-describe.skipIf(!enabled)("schema auth (F2-10)", () => {
+describe("schema auth (F2-10)", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
   });

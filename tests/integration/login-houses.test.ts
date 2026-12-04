@@ -7,8 +7,6 @@ import { listMyHouses } from "@/domain/households/service";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 
@@ -23,7 +21,7 @@ const houseGone = newId();
 const renanInA = newId();
 const renanInB = newId();
 
-describe.skipIf(!enabled)("casas da pessoa no login (F2-10)", () => {
+describe("casas da pessoa no login (F2-10)", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
     const db = ctx.db;

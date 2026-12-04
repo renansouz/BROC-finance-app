@@ -18,8 +18,6 @@ import {
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 
@@ -128,7 +126,7 @@ async function balances(h: House): Promise<Record<string, number>> {
   return out;
 }
 
-describe.skipIf(!enabled)("ledger no Postgres (F2-17)", () => {
+describe("ledger no Postgres (F2-17)", () => {
   let roles: House;
   let benefit: House;
   let transfer: House;

@@ -8,8 +8,6 @@ import { type Actor, getAvailability } from "@/domain/ledger/service";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 
@@ -57,7 +55,7 @@ async function balanceOf(h: House, accountId: string) {
   return Number(res.rows[0]?.balance_minor);
 }
 
-describe.skipIf(!enabled)("saldo de abertura (F2-19)", () => {
+describe("saldo de abertura (F2-19)", () => {
   let h: House;
   let other: House;
   let avail: House;

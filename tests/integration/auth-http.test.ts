@@ -3,8 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth } from "@/lib/auth";
 import { resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 let handler: ReturnType<typeof toNextJsHandler>;
@@ -42,7 +40,7 @@ function signUp(email: string, password = PASSWORD) {
   return post("/sign-up/email", { name: "Teste", email, password });
 }
 
-describe.skipIf(!enabled)("rota /api/auth com cookie (F2-10)", () => {
+describe("rota /api/auth com cookie (F2-10)", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
     const auth = createAuth(ctx.db, {

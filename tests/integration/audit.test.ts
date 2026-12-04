@@ -16,8 +16,6 @@ import {
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 
@@ -59,7 +57,7 @@ function history(ws: string, table: string, rowId: string) {
 
 const data = (v: unknown) => v as Record<string, unknown>;
 
-describe.skipIf(!enabled)("auditoria (F2-20)", () => {
+describe("auditoria (F2-20)", () => {
   let a: House;
   let b: House;
   let account: string;

@@ -8,6 +8,9 @@ export default defineConfig({
     },
   },
   test: {
+    // Testes rápidos. Os de banco ficam em vitest.db.config.mts e nunca pulam.
     include: ["tests/**/*.test.{ts,tsx}", "src/**/*.test.{ts,tsx}"],
+    exclude: ["tests/integration/**", "node_modules/**"],
+    allowOnly: false,
   },
 });

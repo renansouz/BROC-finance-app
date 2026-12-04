@@ -14,8 +14,6 @@ import { createAuth } from "@/lib/auth";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 let auth: ReturnType<typeof createAuth>;
@@ -32,7 +30,7 @@ async function usersWithEmail(email: string) {
   return ctx.db.select().from(authUsers).where(eq(authUsers.email, email));
 }
 
-describe.skipIf(!enabled)("cadastro e login (F2-10)", () => {
+describe("cadastro e login (F2-10)", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
     auth = createAuth(ctx.db, {

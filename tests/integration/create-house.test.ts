@@ -7,8 +7,6 @@ import { createHouse, listMyHouses } from "@/domain/households/service";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 
@@ -22,7 +20,7 @@ function myHouses(userId: string) {
   return withUser(ctx.db, userId, (tx) => listMyHouses(tx));
 }
 
-describe.skipIf(!enabled)("criar a primeira casa (F2-10)", () => {
+describe("criar a primeira casa (F2-10)", () => {
   let renan: string;
   let nicole: string;
   let rejected: string;

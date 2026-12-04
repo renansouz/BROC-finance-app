@@ -12,8 +12,6 @@ import { withWorkspace } from "@/db/with-workspace";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 
@@ -166,7 +164,7 @@ function intruderRow(h: House) {
   };
 }
 
-describe.skipIf(!enabled)("isolamento entre casas (RLS)", () => {
+describe("isolamento entre casas (RLS)", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
     houseA = await seedHouse("Casa A");

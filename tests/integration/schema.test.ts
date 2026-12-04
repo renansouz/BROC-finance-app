@@ -13,8 +13,6 @@ import {
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
 let ctx: Ctx;
 const db = () => ctx.db;
@@ -145,7 +143,7 @@ const CHECK = "23514";
 const FK = "23503";
 const UNIQUE = "23505";
 
-describe.skipIf(!enabled)("schema: integridade no banco", () => {
+describe("schema: integridade no banco", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
   }, 60_000);

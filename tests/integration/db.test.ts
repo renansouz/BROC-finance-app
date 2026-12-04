@@ -3,8 +3,6 @@ import { validate } from "uuid";
 import { describe, expect, it } from "vitest";
 
 const { Client } = pg;
-const enabled = process.env.BROC_DB_TESTS === "1";
-
 function config(password = process.env.POSTGRES_PASSWORD): pg.ClientConfig {
   return {
     host: "127.0.0.1",
@@ -27,7 +25,7 @@ async function firstValue(cfg: pg.ClientConfig, sql: string): Promise<string> {
   }
 }
 
-describe.skipIf(!enabled)("Postgres local (Docker)", () => {
+describe("Postgres local (Docker)", () => {
   it("as variáveis do .env foram carregadas", () => {
     expect(process.env.POSTGRES_USER).toBeTruthy();
     expect(process.env.POSTGRES_PASSWORD).toBeTruthy();
