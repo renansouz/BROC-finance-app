@@ -10,7 +10,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { authUsers } from "./auth";
 import { auditColumns, pk, softDelete } from "./columns";
-import { memberRoleEnum } from "./enums";
+import { memberRoleEnum, workspaceKindEnum } from "./enums";
 
 // Idioma, país, moeda e fuso são coisas separadas e moram na casa (S-29).
 export const workspaces = pgTable(
@@ -18,6 +18,7 @@ export const workspaces = pgTable(
   {
     id: pk(),
     name: text("name").notNull(),
+    kind: workspaceKindEnum("kind").notNull().default("family"),
     locale: text("locale").notNull().default("pt-BR"),
     country: text("country").notNull().default("BR"),
     currency: text("currency").notNull().default("BRL"),

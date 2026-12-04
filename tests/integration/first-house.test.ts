@@ -64,3 +64,54 @@ describe.skipIf(!run)(
     });
   },
 );
+
+describe.skipIf(!run)("uso individual ou em família (S-71)", () => {
+  let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
+  beforeAll(async () => {
+    ctx = await resetTestDatabase();
+  });
+  afterAll(async () => {
+    await ctx.pool.end();
+  });
+
+  const housesOf = (id: string) =>
+    withUser(ctx.db, id, (tx) => listMyHouses(tx));
+
+  it("guarda o uso escolhido e devolve na lista", async () => {
+    const solo = newId();
+    const familia = newId();
+    await addAuthUser(ctx.db, solo);
+    await addAuthUser(ctx.db, familia);
+    await createFirstHouse(ctx.db, solo, {
+      name: "Renan",
+      displayName: "Renan",
+      kind: "individual",
+    });
+    await createFirstHouse(ctx.db, familia, {
+      name: "Família Silva",
+      displayName: "Nicole",
+      kind: "family",
+    });
+    expect((await housesOf(solo)).map((h) => h.kind)).toEqual(["individual"]);
+    expect((await housesOf(familia)).map((h) => h.kind)).toEqual(["family"]);
+  });
+
+  it("sem escolha, vale família (o produto promete casal)", async () => {
+    const id = newId();
+    await addAuthUser(ctx.db, id);
+    await createFirstHouse(ctx.db, id, { name: "Casa", displayName: "Renan" });
+    expect((await housesOf(id))[0]?.kind).toBe("family");
+  });
+
+  it("o banco recusa um uso que não existe", async () => {
+    const id = newId();
+    await addAuthUser(ctx.db, id);
+    await expect(
+      createFirstHouse(ctx.db, id, {
+        name: "X",
+        displayName: "Y",
+        kind: "empresa",
+      }),
+    ).rejects.toThrow();
+  });
+});

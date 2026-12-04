@@ -1,5 +1,10 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 
+// Uso da casa: só a pessoa ou em família (casal, família, quem mora junto). S-71.
+export const workspaceKindEnum = pgEnum("workspace_kind", [
+  "individual",
+  "family",
+]);
 export const memberRoleEnum = pgEnum("member_role", ["owner", "member"]);
 export const ownershipEnum = pgEnum("ownership", ["individual", "shared"]);
 export const accountTypeEnum = pgEnum("account_type", [

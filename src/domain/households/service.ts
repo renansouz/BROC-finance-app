@@ -8,6 +8,7 @@ import { newId } from "@/lib/ids";
 const createHouseInput = z.strictObject({
   name: z.string().trim().min(1).max(80),
   displayName: z.string().trim().min(1).max(60),
+  kind: z.enum(["individual", "family"]).default("family"),
 });
 
 // Cria a casa, quem a criou como dono e o portador dele, numa transação só.
@@ -36,7 +37,9 @@ async function insertHouse(
 ) {
   const memberId = newId();
   const holderId = newId();
-  await tx.insert(workspaces).values({ id: workspaceId, name: input.name });
+  await tx
+    .insert(workspaces)
+    .values({ id: workspaceId, name: input.name, kind: input.kind });
   await tx.insert(members).values({
     id: memberId,
     workspaceId,
@@ -88,6 +91,7 @@ export async function listMyHouses(tx: Tx) {
     .select({
       workspaceId: workspaces.id,
       name: workspaces.name,
+      kind: workspaces.kind,
       locale: workspaces.locale,
       currency: workspaces.currency,
       timezone: workspaces.timezone,
