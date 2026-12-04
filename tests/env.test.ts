@@ -27,4 +27,20 @@ describe("parseEnv", () => {
     const env = parseEnv({ ...valido, POSTGRES_PASSWORD: "a@b:c/d" });
     expect(env.DATABASE_URL).toContain("a%40b%3Ac%2Fd");
   });
+
+  it("em produção usa a DATABASE_URL pronta, sem as variáveis locais", () => {
+    const url =
+      "postgresql://dono:segredo@ep-x-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require";
+    expect(parseEnv({ DATABASE_URL: url }).DATABASE_URL).toBe(url);
+  });
+
+  it("a DATABASE_URL vence as variáveis locais quando as duas existem", () => {
+    const url = "postgresql://a:b@host.example/db?sslmode=require";
+    expect(parseEnv({ ...valido, DATABASE_URL: url }).DATABASE_URL).toBe(url);
+  });
+
+  it("recusa DATABASE_URL que não é de Postgres", () => {
+    expect(() => parseEnv({ DATABASE_URL: "mysql://a:b@host/db" })).toThrow();
+    expect(() => parseEnv({ DATABASE_URL: "não é url" })).toThrow();
+  });
 });

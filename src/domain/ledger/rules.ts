@@ -14,7 +14,7 @@ export function classifyMovement(from: Side, to: Side): MovementClass {
   throw new RangeError("movimento sem nenhuma ponta na casa");
 }
 
-// FR-18 (S-93): o que a conta de benefício (VR) aceita. Despesa vale em qualquer
+// FR-18: o que a conta de benefício (VR) aceita. Despesa vale em qualquer
 // categoria: o VR também paga higiene, limpeza e saúde no mercado.
 export type BenefitRuleCode =
   | "benefit_kind_not_allowed"

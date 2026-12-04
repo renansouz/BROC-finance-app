@@ -79,7 +79,6 @@ describe("categorias padrão (S-77)", () => {
       "health",
       "education",
     ]);
-    expect(cats.find((c) => c.systemKey === "food")?.benefitAllowed).toBe(true);
   });
 });
 
@@ -155,8 +154,8 @@ describe("meios de pagamento de cada pessoa (S-76, S-78)", () => {
     const userId = newId();
     await addAuthUser(ctx.db, userId);
     const { workspaceId, memberId } = await createFirstHouse(ctx.db, userId, {
-      name: "Ana",
-      displayName: "Ana",
+      name: "Nicole",
+      displayName: "Nicole",
       kind: "individual",
     }).then(async (r) => ({
       ...r,
@@ -219,8 +218,8 @@ describe("em que passo do começo a pessoa está", () => {
     const userId = newId();
     await addAuthUser(ctx.db, userId);
     await createFirstHouse(ctx.db, userId, {
-      name: "Ana",
-      displayName: "Ana",
+      name: "Nicole",
+      displayName: "Nicole",
       kind: "individual",
     });
     expect((await onboardingStep(ctx.db, userId)).step).toBe("payment");

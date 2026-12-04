@@ -4,10 +4,10 @@ import type { Tx } from "@/db/with-workspace";
 import { listStatements } from "@/domain/credit/statements";
 import { addMonths, daysInMonth } from "@/lib/dates";
 
-// Fechamento do mês (E6): o consumo do mês por categoria e por pessoa, comparado com o
+// Fechamento do mês: o consumo do mês por categoria e por pessoa, comparado com o
 // mês anterior, e o que ainda vence no mês. O consumo é a compra no mês dela (nunca as
 // parcelas); o estorno desconta no mês em que foi feito. Não calcula dívida entre as
-// pessoas (S-84): só mostra quanto cada um e a casa gastaram.
+// pessoas: só mostra quanto cada um e a casa gastaram.
 
 export type CategoryTotal = {
   categoryId: string | null;

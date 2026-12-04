@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from "react";
 
-// Aviso que some sozinho (10 s) e limpa o parâmetro da URL, para não voltar ao recarregar.
+// Aviso que some sozinho (10 s) e limpa da URL os parâmetros que o trouxeram.
 export function AutoDismiss({
   children,
-  param,
+  params,
   seconds = 10,
   className,
 }: {
   children: React.ReactNode;
-  param: string;
+  params: string[];
   seconds?: number;
   className?: string;
 }) {
@@ -19,13 +19,12 @@ export function AutoDismiss({
     const id = window.setTimeout(() => {
       setVisible(false);
       const url = new URL(window.location.href);
-      if (url.searchParams.has(param)) {
-        url.searchParams.delete(param);
-        window.history.replaceState(null, "", url);
-      }
+      const present = params.filter((p) => url.searchParams.has(p));
+      for (const p of present) url.searchParams.delete(p);
+      if (present.length > 0) window.history.replaceState(null, "", url);
     }, seconds * 1000);
     return () => window.clearTimeout(id);
-  }, [param, seconds]);
+  }, [params, seconds]);
   if (!visible) return null;
   return (
     <p role="status" className={className}>

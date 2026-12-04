@@ -1,16 +1,17 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ForgotLink } from "@/components/forgot-link";
 import { GoogleButton } from "@/components/google-button";
+import { LanguageSwitch } from "@/components/language-switch";
+import { Loading } from "@/components/loading";
 import { Mascot } from "@/components/mascot";
-import { ResetNotice } from "@/components/reset-notice";
-import { getMessages } from "@/i18n";
+import { pageMeta } from "@/i18n/meta";
+import { getLocale, getMessages } from "@/i18n/server";
 import { SignInForm } from "./form";
 
-export const metadata: Metadata = { title: getMessages().signIn.metaTitle };
+export const generateMetadata = () =>
+  pageMeta((m) => m.signIn.metaTitle, { index: true });
 
-export default function EntrarPage() {
-  const m = getMessages();
+async function Content() {
+  const m = await getMessages();
   return (
     <>
       <header className="flex items-end gap-3 pt-[clamp(0.75rem,4dvh,2rem)] pb-[clamp(0.75rem,3dvh,1.5rem)]">
@@ -28,11 +29,16 @@ export default function EntrarPage() {
       <Suspense fallback={null}>
         <GoogleButton />
       </Suspense>
-      <ResetNotice text={m.signIn.resetDone} />
       <SignInForm copy={m.signIn} common={m.common} errors={m.errors} />
-      <Suspense fallback={null}>
-        <ForgotLink />
-      </Suspense>
+      <LanguageSwitch current={await getLocale()} compact />
     </>
+  );
+}
+
+export default function EntrarPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Content />
+    </Suspense>
   );
 }

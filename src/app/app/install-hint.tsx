@@ -11,7 +11,7 @@ import {
 type InstallEvent = Event & { prompt: () => Promise<void> };
 type Props = { copy: Messages["install"] };
 
-// Convite para instalar (F6-09): na terceira visita, uma vez, e some se dispensar.
+// Convite para instalar: na terceira visita, uma vez, e some se dispensar.
 export function InstallHint({ copy }: Props) {
   const [show, setShow] = useState(false);
   const [ios, setIos] = useState(false);

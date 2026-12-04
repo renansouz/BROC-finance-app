@@ -1,7 +1,7 @@
 "use server";
 
 import { APIError } from "better-auth/api";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { validate } from "uuid";
 import { getDb } from "@/db/client";
@@ -50,8 +50,15 @@ import {
   revokeInvite,
 } from "@/domain/invites/service";
 import { LedgerError } from "@/domain/ledger/service";
+import { getUserLocale, setUserLocale } from "@/domain/locale/service";
 import { createPaymentMethods } from "@/domain/payments/service";
-import { type ErrorCode, getMessages } from "@/i18n";
+import {
+  defaultCategoryNamesAllLocales,
+  type ErrorCode,
+  messagesFor,
+} from "@/i18n";
+import { LANG_COOKIE, type Locale, parseLocale } from "@/i18n/config";
+import { getLocale } from "@/i18n/server";
 import { parseAuthEnv } from "@/lib/auth-config";
 import { getAuth } from "@/lib/auth-server";
 import { isValidCalendarDate, toCalendarDate } from "@/lib/dates";
@@ -61,11 +68,9 @@ import {
   parseBill,
   parseBillPayment,
   parseExpense,
-  parseForgotPassword,
   parsePayment,
   parsePeople,
   parseProfile,
-  parseResetPassword,
   parseSignIn,
   parseSignUp,
   parseStart,
@@ -73,8 +78,9 @@ import {
   safeNext,
 } from "@/lib/forms";
 import { stepPath } from "@/lib/onboarding";
+import { getCurrentUser } from "@/lib/session";
 
-// Ações devolvem códigos de erro; a tela traduz (S-70).
+// Ações devolvem códigos de erro; a tela traduz.
 export type FormState = {
   fieldErrors?: Partial<Record<string, ErrorCode>>;
   formError?: ErrorCode;
@@ -84,6 +90,25 @@ export type FormState = {
 // Erro inesperado: registra só o tipo, nunca e-mail nem senha.
 function logUnexpected(where: string, err: unknown) {
   console.error(`[${where}]`, err instanceof Error ? err.name : typeof err);
+}
+
+const YEAR_SECONDS = 60 * 60 * 24 * 365;
+
+async function rememberLanguage(locale: Locale) {
+  (await cookies()).set(LANG_COOKIE, locale, {
+    path: "/",
+    maxAge: YEAR_SECONDS,
+    sameSite: "lax",
+  });
+}
+
+// Idioma do aparelho (cookie) e, se a pessoa já entrou, o da conta. Serve ao seletor
+// da tela de entrar e ao da conta.
+export async function setLanguageAction(form: FormData): Promise<void> {
+  const locale = parseLocale(form.get("locale"));
+  await rememberLanguage(locale);
+  const user = await getCurrentUser();
+  if (user) await setUserLocale(getDb(), user.id, locale);
 }
 
 export async function signUpAction(
@@ -97,10 +122,11 @@ export async function signUpAction(
   const after = afterSignUpPath(form.get("next")?.toString());
   try {
     const h = await headers();
-    await getAuth().api.signUpEmail({
+    const { user } = await getAuth().api.signUpEmail({
       body: { name, email, password },
       headers: h,
     });
+    await setUserLocale(getDb(), user.id, await getLocale());
   } catch (err) {
     if (err instanceof APIError) {
       if (err.statusCode === 429)
@@ -129,7 +155,11 @@ export async function signInAction(
   const { email, password } = parsed.data;
   try {
     const h = await headers();
-    await getAuth().api.signInEmail({ body: { email, password }, headers: h });
+    const { user } = await getAuth().api.signInEmail({
+      body: { email, password },
+      headers: h,
+    });
+    await rememberLanguage(await getUserLocale(getDb(), user.id));
   } catch (err) {
     if (err instanceof APIError) {
       if (err.statusCode === 429)
@@ -145,7 +175,7 @@ export async function signInAction(
 }
 
 // Começo: sozinho (a casa leva o nome da pessoa, que não aparece na tela) ou em
-// família (com nome). Internamente as duas são um workspace (S-71).
+// família (com nome). Internamente as duas são um workspace.
 export async function startAction(
   _: FormState,
   form: FormData,
@@ -225,7 +255,7 @@ export async function paymentAction(
       values: { items: JSON.stringify(parsed.data.items) },
     };
   }
-  // Quem criou a casa revê as categorias uma vez, antes de começar (S-94).
+  // Quem criou a casa revê as categorias uma vez, antes de começar.
   redirect(house.role === "owner" ? "/comecar/categorias" : "/app");
 }
 
@@ -272,7 +302,7 @@ export async function expenseAction(
   redirect("/app?anotado=1");
 }
 
-// Editar gasto: as mesmas regras do anotar, só para quem anotou (S-80).
+// Editar gasto: as mesmas regras do anotar, só para quem anotou.
 export async function updateExpenseAction(
   _: FormState,
   form: FormData,
@@ -681,7 +711,7 @@ export async function importSheetAction(
       {
         text: await file.text(),
         family: house.kind === "family",
-        categoryLabels: getMessages().categories,
+        categoryLabels: messagesFor("pt-BR").categories,
       },
     );
   } catch (err) {
@@ -752,57 +782,7 @@ export async function signInGoogleAction(form: FormData) {
   redirect(url ?? "/entrar");
 }
 
-export type ForgotState = FormState & { sent?: boolean };
-
-// Esqueci a senha. A resposta é sempre a mesma, exista a conta ou não: ninguém
-// descobre quais e-mails têm conta. Só o limite de pedidos aparece como erro.
-export async function forgotPasswordAction(
-  _: ForgotState,
-  form: FormData,
-): Promise<ForgotState> {
-  const parsed = parseForgotPassword(form);
-  if (!parsed.ok)
-    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
-  try {
-    const h = await headers();
-    await getAuth().api.requestPasswordReset({
-      body: { email: parsed.data.email, redirectTo: "/redefinir-senha" },
-      headers: h,
-    });
-  } catch (err) {
-    if (err instanceof APIError && err.statusCode === 429)
-      return {
-        formError: "auth.tooMany",
-        values: { email: parsed.data.email },
-      };
-    logUnexpected("esqueci-senha", err);
-  }
-  return { sent: true };
-}
-
-// Nova senha com o link do e-mail. O token vem do formulário (veio da URL); a senha
-// só trafega no POST e nunca volta para a tela.
-export async function resetPasswordAction(
-  _: FormState,
-  form: FormData,
-): Promise<FormState> {
-  const parsed = parseResetPassword(form);
-  if (!parsed.ok)
-    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
-  try {
-    await getAuth().api.resetPassword({
-      body: { newPassword: parsed.data.password, token: parsed.data.token },
-    });
-  } catch (err) {
-    if (err instanceof APIError && err.statusCode < 500)
-      return { fieldErrors: { token: "reset.invalid" } };
-    logUnexpected("redefinir-senha", err);
-    return { formError: "system" };
-  }
-  redirect("/entrar?senha=1");
-}
-
-// Categorias da casa (E13). A tela de origem vem de uma lista fixa, nunca do formulário.
+// Categorias da casa. A tela de origem vem de uma lista fixa, nunca do formulário.
 const CATEGORY_PAGES = {
   comecar: "/comecar/categorias",
   conta: "/app/conta/categorias",
@@ -831,7 +811,7 @@ function categoryError(err: unknown): ErrorCode | null {
 
 // Os nomes das categorias padrão ficam fora do banco; o nome novo não pode repetir.
 function defaultCategoryNames() {
-  return Object.values(getMessages().categories);
+  return defaultCategoryNamesAllLocales();
 }
 
 async function categoryActor() {

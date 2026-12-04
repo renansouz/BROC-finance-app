@@ -1,10 +1,9 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
-import { Mascot } from "@/components/mascot";
-import { Wordmark } from "@/components/wordmark";
-import { fill, getMessages } from "@/i18n";
+import { PageShell } from "@/components/page-shell";
+import { fill } from "@/i18n";
+import { pageMeta } from "@/i18n/meta";
+import { getMessages } from "@/i18n/server";
 import { addMonths } from "@/lib/dates";
 import { monthName } from "@/lib/day-label";
 import { formatMoney } from "@/lib/money";
@@ -17,48 +16,22 @@ import {
   todayIn,
 } from "@/lib/session";
 
-export const metadata: Metadata = {
-  title: getMessages().summary.metaTitle,
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = () => pageMeta((m) => m.summary.metaTitle);
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export default function ResumoPage({ searchParams }: PageProps<"/app/resumo">) {
-  const m = getMessages();
   return (
-    <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <header className="flex min-h-12 items-center justify-between">
-          <Wordmark className="text-2xl text-ink" />
-          <Link
-            href="/app"
-            className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
-          >
-            {m.summary.back}
-          </Link>
-        </header>
-        <Suspense
-          fallback={
-            <div
-              className="flex flex-1 items-center justify-center"
-              aria-busy="true"
-            >
-              <Mascot pose="pensando" size={96} />
-            </div>
-          }
-        >
-          <Summary searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <PageShell backHref="/app" back={(m) => m.summary.back}>
+      <Summary searchParams={searchParams} />
+    </PageShell>
   );
 }
 
 async function Summary({
   searchParams,
 }: Pick<PageProps<"/app/resumo">, "searchParams">) {
-  const m = getMessages();
+  const m = await getMessages();
   const user = await requireUser();
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));

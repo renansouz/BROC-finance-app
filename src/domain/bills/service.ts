@@ -21,7 +21,7 @@ import { addMonths, isValidCalendarDate, toCalendarDate } from "@/lib/dates";
 import { newId } from "@/lib/ids";
 import { billSchedule } from "./schedule";
 
-// Contas fixas (E5): a regra (recurrence_rules), o previsto de cada mês (planned_bills)
+// Contas fixas: a regra (recurrence_rules), o previsto de cada mês (planned_bills)
 // e o gasto, que só nasce quando a pessoa confirma que pagou. Previsto, realizado e
 // liquidado ficam separados: uma conta fixa não conta como paga só porque o mês começou.
 // O previsto é gerado para o mês atual e o seguinte, de forma idempotente.
@@ -294,7 +294,7 @@ export async function setBillSkipped(
   });
 }
 
-// Só quem criou altera ou exclui a regra (como o gasto, S-80).
+// Só quem criou altera ou exclui a regra (como o gasto).
 async function ownRule(tx: Tx, actor: Actor, ruleId: string) {
   if (!validate(ruleId)) throw new BillError("bill_not_found");
   const [rule] = await tx

@@ -13,7 +13,7 @@ import { type Db, type Tx, withWorkspace } from "@/db/with-workspace";
 import { newId } from "@/lib/ids";
 import { type PaymentKind, paymentKinds } from "./kinds";
 
-// Meio de pagamento (S-76): o que a pessoa escolhe ao lançar um gasto ("Crédito
+// Meio de pagamento: o que a pessoa escolhe ao lançar um gasto ("Crédito
 // Renan", "Pix Nicole", "VR"). Por trás, uma conta (de onde sai o dinheiro, com o dono
 // que paga a conta) e um instrumento (o que se usa na compra). Quem paga é o que o
 // totais por pessoa usam para saber de quem é o gasto.
@@ -40,7 +40,7 @@ const input = z.strictObject({
         .strictObject({
           name: z.string().trim().min(1).max(40),
           kind: z.enum(paymentKinds),
-          // Quem paga a conta: só a pessoa, ou dividido (dinheiro dos dois). S-78.
+          // Quem paga a conta: só a pessoa, ou dividido (dinheiro dos dois).
           payer: z.enum(["me", "shared"]),
           // Só no crédito, e os dois juntos: serve para saber em qual fatura cai cada
           // compra parcelada (FR-08).
@@ -66,7 +66,7 @@ export class PaymentError extends Error {
   }
 }
 
-// Cada pessoa cadastra os próprios meios (S-78): actorMemberId é quem está usando o
+// Cada pessoa cadastra os próprios meios: actorMemberId é quem está usando o
 // app, e vem da sessão. "me" = conta só dela; "shared" = conta dos dois, sem dono.
 export async function createPaymentMethods(
   db: Db,
@@ -160,7 +160,7 @@ export function listPaymentMethods(tx: Tx) {
     .orderBy(instruments.id);
 }
 
-// Os meios de uma pessoa (os que ela pode escolher ao anotar um gasto, S-78).
+// Os meios de uma pessoa (os que ela pode escolher ao anotar um gasto).
 export function listMyPaymentMethods(tx: Tx, memberId: string) {
   return tx
     .select({

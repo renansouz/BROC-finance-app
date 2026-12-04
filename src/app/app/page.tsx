@@ -1,13 +1,15 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { AutoDismiss } from "@/components/auto-dismiss";
 import { Avatar } from "@/components/avatar";
 import { Mascot } from "@/components/mascot";
+import { Notice } from "@/components/notice";
+import { Splash } from "@/components/splash";
 import { buttonClass } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
-import { fill, getMessages } from "@/i18n";
+import { fill } from "@/i18n";
+import { pageMeta } from "@/i18n/meta";
+import { getMessages } from "@/i18n/server";
 import { dayLabel, monthName } from "@/lib/day-label";
 import { formatMoney } from "@/lib/money";
 import { stepPath } from "@/lib/onboarding";
@@ -19,20 +21,18 @@ import {
   monthOf,
   peopleOf,
   requireUser,
+  streakOf,
   todayIn,
 } from "@/lib/session";
 import { InstallHint } from "./install-hint";
 
-export const metadata: Metadata = {
-  title: getMessages().app.metaTitle,
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = () => pageMeta((m) => m.app.metaTitle);
 
 // Casca do app: o topo aparece na hora; o que depende da sessão chega em streaming.
 export default function AppHome({ searchParams }: PageProps<"/app">) {
-  const m = getMessages();
   return (
     <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)]">
+      <Splash />
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <header className="flex min-h-12 items-center justify-between">
           <Wordmark className="text-2xl text-ink" />
@@ -45,7 +45,9 @@ export default function AppHome({ searchParams }: PageProps<"/app">) {
               aria-busy="true"
             >
               <Mascot pose="pensando" size={96} />
-              <p className="text-sm text-muted">{m.app.loading}</p>
+              <Suspense fallback={null}>
+                <LoadingText />
+              </Suspense>
             </div>
           }
         >
@@ -57,7 +59,7 @@ export default function AppHome({ searchParams }: PageProps<"/app">) {
 }
 
 async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
-  const m = getMessages();
+  const m = await getMessages();
   const user = await requireUser();
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
@@ -80,6 +82,17 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         ? "excluido"
         : "estornado";
   const today = todayIn(house);
+  const reminder = await streakOf(house, today);
+  const reminderText =
+    reminder.kind === "done"
+      ? reminder.days === 1
+        ? m.streak.doneOne
+        : fill(m.streak.doneMany, { n: String(reminder.days) })
+      : reminder.kind === "keep"
+        ? reminder.days === 1
+          ? m.streak.keepOne
+          : fill(m.streak.keepMany, { n: String(reminder.days) })
+        : m.streak.restart;
   const month = today.slice(0, 7);
   const { items, totalMinor } = await monthOf(house, month);
   const family = house.kind === "family";
@@ -105,6 +118,23 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
       </section>
 
       <InstallHint copy={m.install} />
+
+      {reminder.kind === "none" ? null : (
+        <section
+          aria-label={m.streak.label}
+          className="mb-4 flex flex-col gap-2 rounded-2xl border-2 border-line bg-surface px-4 py-3 text-sm text-ink animate-rise"
+        >
+          <p className="font-semibold">{reminderText}</p>
+          {reminder.kind === "done" ? null : (
+            <Link
+              href="/app/lancar"
+              className="inline-flex min-h-11 items-center self-start rounded-full px-3 font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+            >
+              {m.streak.cta}
+            </Link>
+          )}
+        </section>
+      )}
 
       {waiting ? (
         <p className="mb-4 flex items-center justify-between gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-2 text-sm text-ink animate-rise">
@@ -147,15 +177,7 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         ) : null}
       </nav>
 
-      {notice ? (
-        <AutoDismiss
-          param={noticeParam}
-          className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-ink animate-rise"
-        >
-          <Mascot pose="dando-joia" size={36} />
-          {notice}
-        </AutoDismiss>
-      ) : null}
+      {notice ? <Notice params={[noticeParam]}>{notice}</Notice> : null}
 
       {items.length === 0 ? (
         <section
@@ -281,21 +303,26 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
 
 // O botão do topo é a conta da pessoa (foto ou inicial). Chega junto com a sessão.
 function AccountLink() {
-  const m = getMessages();
   return (
     <Suspense fallback={<span className="size-11" aria-hidden="true" />}>
-      <AccountLinkInner label={m.account.open} />
+      <AccountLinkInner />
     </Suspense>
   );
 }
 
-async function AccountLinkInner({ label }: { label: string }) {
-  const user = await getCurrentUser();
+async function LoadingText() {
+  return (
+    <p className="text-sm text-muted">{(await getMessages()).app.loading}</p>
+  );
+}
+
+async function AccountLinkInner() {
+  const [user, m] = await Promise.all([getCurrentUser(), getMessages()]);
   if (!user) return null;
   return (
     <Link
       href="/app/conta"
-      aria-label={label}
+      aria-label={m.account.open}
       className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-3 focus-visible:outline-brand-leaf"
     >
       <Avatar name={user.name} image={user.image} size={40} />

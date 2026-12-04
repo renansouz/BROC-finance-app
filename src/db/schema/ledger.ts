@@ -19,7 +19,7 @@ import { entryDirectionEnum, entryKindEnum, ownershipEnum } from "./enums";
 import { holders, members, workspaceId } from "./workspace";
 
 // Categorias de sistema têm chave estável (traduzida por idioma); as criadas pelo
-// usuário ficam com o nome digitado (S-29).
+// usuário ficam com o nome digitado.
 export const categories = pgTable(
   "categories",
   {
@@ -27,7 +27,6 @@ export const categories = pgTable(
     workspaceId: workspaceId(),
     systemKey: text("system_key"),
     name: text("name"),
-    benefitAllowed: boolean("benefit_allowed").notNull().default(false),
     ...softDelete(),
     ...auditColumns(),
   },
@@ -255,7 +254,7 @@ export const installments = pgTable(
   ],
 );
 
-// Conta fixa mensal (F3-10): a regra. Não é gasto nem compromisso: só diz o que se
+// Conta fixa mensal: a regra. Não é gasto nem compromisso: só diz o que se
 // espera todo mês. O previsto de cada mês fica em planned_bills e o gasto só nasce
 // quando a pessoa confirma que pagou (FR: previsto, realizado e liquidado separados).
 export const recurrenceRules = pgTable(
@@ -311,7 +310,7 @@ export const recurrenceRules = pgTable(
   ],
 );
 
-// O previsto de um mês para uma regra (F3-11). Uma linha por regra e mês, para gerar
+// O previsto de um mês para uma regra. Uma linha por regra e mês, para gerar
 // duas vezes nunca duplicar. Status: planned (a pagar), paid (virou gasto, ligado em
 // transaction_id) ou skipped (a pessoa pulou este mês).
 export const plannedBills = pgTable(
@@ -351,7 +350,7 @@ export const plannedBills = pgTable(
   ],
 );
 
-// Lote de importação da planilha (E10): tudo o que veio de um arquivo fica junto, para
+// Lote de importação da planilha: tudo o que veio de um arquivo fica junto, para
 // desfazer de uma vez. O hash do conteúdo impede subir o mesmo arquivo duas vezes
 // (vale enquanto o lote não for desfeito).
 export const importBatches = pgTable(

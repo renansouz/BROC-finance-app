@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { type FormState, paymentAction } from "@/app/actions";
 import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import { suggestClosingDay } from "@/domain/credit/installments";
 import { type PaymentKind, paymentKinds } from "@/domain/payments/kinds";
 import type { Messages } from "@/i18n";
+import { useScrollToError } from "@/lib/use-scroll-to-error";
 
 type Payer = "shared" | "me";
 type Item = {
@@ -33,7 +34,7 @@ const toDay = (v: string) => {
   return n >= 1 && n <= 31 ? n : undefined;
 };
 
-// Cada pessoa cadastra só os próprios meios (S-78). Na família, cada meio diz quem
+// Cada pessoa cadastra só os próprios meios. Na família, cada meio diz quem
 // paga a conta: "Dividido" (dinheiro dos dois, a escolha da maioria dos casais e por
 // isso a primeira) ou "Só eu". Sozinho, a pergunta nem aparece.
 export function PaymentForm({ family, firstName, copy, errors }: Props) {
@@ -41,6 +42,8 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
     paymentAction,
     {},
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  useScrollToError(state, formRef);
   const [items, setItems] = useState<Item[]>([]);
   const [nextKey, setNextKey] = useState(0);
   const base = useId();
@@ -91,6 +94,7 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
 
   return (
     <form
+      ref={formRef}
       action={action}
       noValidate
       className="flex flex-1 flex-col gap-[clamp(0.75rem,2.5dvh,1.25rem)]"
@@ -246,7 +250,7 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
           </li>
         ))}
       </ul>
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      <FormMessage>{error}</FormMessage>
       <div className="sticky bottom-0 -mx-5 mt-auto bg-gradient-to-t from-bg via-bg to-bg/0 px-5 pt-6 pb-[max(env(safe-area-inset-bottom),0.25rem)]">
         <Button type="submit" pending={pending} disabled={items.length === 0}>
           {copy.submit}

@@ -1,6 +1,6 @@
 import { addMonths, daysInMonth } from "@/lib/dates";
 
-// Conta fixa mensal (F3-10, F3-11). Função pura: devolve os meses em que a conta vence
+// Conta fixa mensal. Função pura: devolve os meses em que a conta vence
 // dentro de uma janela, respeitando início e fim. Mês curto vence no último dia.
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;

@@ -1,58 +1,31 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { undoImportAction } from "@/app/actions";
-import { Mascot } from "@/components/mascot";
-import { Wordmark } from "@/components/wordmark";
-import { getMessages } from "@/i18n";
+import { Notice } from "@/components/notice";
+import { PageShell } from "@/components/page-shell";
+import { PageTitle } from "@/components/page-title";
+import { pageMeta } from "@/i18n/meta";
+import { getMessages } from "@/i18n/server";
 import { formatMoney } from "@/lib/money";
 import { stepPath } from "@/lib/onboarding";
 import { currentStep, importsOf, requireUser } from "@/lib/session";
 import { ImportForm } from "./form";
 
-export const metadata: Metadata = {
-  title: getMessages().sheet.metaTitle,
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = () => pageMeta((m) => m.sheet.metaTitle);
 
 export default function ImportPage({
   searchParams,
 }: PageProps<"/app/importar">) {
-  const m = getMessages();
   return (
-    <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <header className="flex min-h-12 items-center justify-between">
-          <Wordmark className="text-2xl text-ink" />
-          <Link
-            href="/app/conta"
-            className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
-          >
-            {m.sheet.back}
-          </Link>
-        </header>
-        <Suspense
-          fallback={
-            <div
-              className="flex flex-1 items-center justify-center"
-              aria-busy="true"
-            >
-              <Mascot pose="pensando" size={96} />
-            </div>
-          }
-        >
-          <Content searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <PageShell backHref="/app/conta" back={(m) => m.sheet.back}>
+      <Content searchParams={searchParams} />
+    </PageShell>
   );
 }
 
 async function Content({
   searchParams,
 }: Pick<PageProps<"/app/importar">, "searchParams">) {
-  const m = getMessages();
+  const m = await getMessages();
   const user = await requireUser();
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
@@ -69,20 +42,8 @@ async function Content({
     formatMoney(v, { currency: house.currency, locale: house.locale });
   return (
     <>
-      <section className="pt-[clamp(0.75rem,3dvh,1.5rem)] pb-4 animate-rise">
-        <h1 className="font-display text-[clamp(1.6rem,7.5vw,2rem)] font-bold leading-tight text-ink">
-          {m.sheet.title}
-        </h1>
-      </section>
-      {notice ? (
-        <p
-          role="status"
-          className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-ink animate-rise"
-        >
-          <Mascot pose="dando-joia" size={36} />
-          {notice}
-        </p>
-      ) : null}
+      <PageTitle title={m.sheet.title} />
+      {notice ? <Notice params={["ok", "desfeita"]}>{notice}</Notice> : null}
       <section
         aria-labelledby="aviso"
         className="mb-5 rounded-2xl border-2 border-warning/50 bg-warning/10 px-4 py-3"

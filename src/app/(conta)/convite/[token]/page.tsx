@@ -1,33 +1,23 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Loading } from "@/components/loading";
 import { Mascot } from "@/components/mascot";
 import { buttonClass } from "@/components/ui/button";
 import { getDb } from "@/db/client";
 import { InviteError, previewInvite } from "@/domain/invites/service";
-import { fill, getMessages } from "@/i18n";
+import { fill } from "@/i18n";
+import { pageMeta } from "@/i18n/meta";
+import { getMessages } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/session";
 import { AcceptForm } from "./form";
 
 // O token está na URL: a página não indexa e não manda o endereço para outros sites.
-export const metadata: Metadata = {
-  title: getMessages().invite.metaTitle,
-  robots: { index: false, follow: false },
-  referrer: "no-referrer",
-};
+export const generateMetadata = () =>
+  pageMeta((m) => m.invite.metaTitle, { referrer: "no-referrer" });
 
 export default function ConvitePage({ params }: PageProps<"/convite/[token]">) {
   return (
-    <Suspense
-      fallback={
-        <div
-          className="flex flex-1 items-center justify-center"
-          aria-busy="true"
-        >
-          <Mascot pose="pensando" size={96} />
-        </div>
-      }
-    >
+    <Suspense fallback={<Loading />}>
       <Invite params={params} />
     </Suspense>
   );
@@ -36,7 +26,7 @@ export default function ConvitePage({ params }: PageProps<"/convite/[token]">) {
 async function Invite({
   params,
 }: Pick<PageProps<"/convite/[token]">, "params">) {
-  const m = getMessages();
+  const m = await getMessages();
   const user = await getCurrentUser();
   const { token } = await params;
   let invite: Awaited<ReturnType<typeof previewInvite>>;

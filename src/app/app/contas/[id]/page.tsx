@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Suspense } from "react";
-import { Mascot } from "@/components/mascot";
-import { getMessages } from "@/i18n";
+import { PageShell } from "@/components/page-shell";
+import { pageMeta } from "@/i18n/meta";
+import { getMessages } from "@/i18n/server";
 import { stepPath } from "@/lib/onboarding";
 import {
   billToEdit,
@@ -15,38 +13,15 @@ import {
 } from "@/lib/session";
 import { BillForm } from "../bill-form";
 
-export const metadata: Metadata = {
-  title: getMessages().bills.editMetaTitle,
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = () => pageMeta((m) => m.bills.editMetaTitle);
 
 export default function EditarContaPage({
   params,
 }: PageProps<"/app/contas/[id]">) {
-  const m = getMessages();
   return (
-    <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),1rem)]">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <Link
-          href="/app/contas"
-          className="inline-flex min-h-11 items-center self-start rounded-full px-1 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
-        >
-          {m.bills.back}
-        </Link>
-        <Suspense
-          fallback={
-            <div
-              className="flex flex-1 items-center justify-center"
-              aria-busy="true"
-            >
-              <Mascot pose="pensando" size={96} />
-            </div>
-          }
-        >
-          <Gate params={params} />
-        </Suspense>
-      </div>
-    </main>
+    <PageShell backHref="/app/contas" back={(m) => m.bills.back}>
+      <Gate params={params} />
+    </PageShell>
   );
 }
 
@@ -59,7 +34,7 @@ async function Gate({ params }: Pick<PageProps<"/app/contas/[id]">, "params">) {
   const bill = await billToEdit(house, id);
   if (!bill) notFound();
   const data = await expenseFormData(house);
-  const m = getMessages();
+  const m = await getMessages();
   const others = data.people.filter((p) => p.memberId !== house.memberId);
   return (
     <BillForm

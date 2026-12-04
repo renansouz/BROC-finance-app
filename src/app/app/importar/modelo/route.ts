@@ -1,5 +1,5 @@
 import { SHEET_HEADER } from "@/domain/imports/sheet";
-import { getMessages } from "@/i18n";
+import { messagesFor } from "@/i18n";
 import { currentStep, getCurrentUser, importsOf } from "@/lib/session";
 
 // O modelo da planilha: o cabeçalho certo e dois exemplos com os nomes da própria pessoa.
@@ -10,8 +10,8 @@ export async function GET() {
   if (current.step !== "done") return new Response(null, { status: 404 });
   const { methods } = await importsOf(current.house);
   const method = methods[0]?.name ?? "Pix";
-  const food = getMessages().categories.food;
-  const leisure = getMessages().categories.leisure;
+  const food = messagesFor("pt-BR").categories.food;
+  const leisure = messagesFor("pt-BR").categories.leisure;
   const who = current.house.kind === "family" ? "Nós" : user.name;
   const body = [
     SHEET_HEADER.join(";"),

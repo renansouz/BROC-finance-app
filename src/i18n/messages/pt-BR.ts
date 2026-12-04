@@ -1,4 +1,4 @@
-// Todo texto que o usuário lê mora aqui, não nos componentes (S-70).
+// Todo texto que o usuário lê mora aqui, não nos componentes.
 // Antes de mudar: ler escrita-humana.md. Voz: amigo esperto, calmo, frases curtas.
 export const ptBR = {
   common: {
@@ -71,45 +71,192 @@ export const ptBR = {
     "invite.invalid":
       "Este convite expirou ou já foi usado. Peça um novo link para quem convidou.",
     "invite.alreadyMember": "Esta conta já faz parte dessa família.",
-    "reset.invalid": "Este link não vale mais. Peça um novo.",
     "auth.invalid": "E-mail ou senha não conferem.",
     "auth.tooMany":
       "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
     system: "Algo deu errado do nosso lado. Tente de novo em instantes.",
   },
-  home: {
-    titleLine1: "Seu dinheiro,",
-    titleLine2: "em ordem.",
-    lead: "Anote cada gasto em segundos. No fim do mês, o BROC mostra para onde foi cada real.",
-    signUp: "Criar conta",
-    signIn: "Já tenho conta",
+  landing: {
+    metaTitle: "BROC. finance | Saiba para onde vai o seu dinheiro",
+    metaDescription:
+      "Anote cada compra em três toques e veja, no fim do mês, para onde foi cada real. Grátis, no celular e no computador, sozinho ou em casal.",
+    skip: "Pular para o conteúdo",
+    nav: { signIn: "Entrar", signUp: "Criar conta", language: "Idioma" },
+    hero: {
+      titleLine1: "Você não gasta demais.",
+      titleLine2: "Só não sabe onde.",
+      lead: "Anote cada compra na hora, em três toques. No fim do mês, o BROC mostra para onde foi cada real e o que ainda vai vencer.",
+      cta: "Criar conta grátis",
+      secondary: "Já tenho uma conta",
+      note: "Sem cartão de crédito. Sem senha de banco.",
+      demoLabel:
+        "Demonstração: no celular, a pessoa digita 23,90, escolhe Alimentação e toca em Anotar gasto. O gasto aparece no topo da lista do mês.",
+    },
+    problem: {
+      kicker: "O problema",
+      title: "O dinheiro não some de uma vez.",
+      body: "Ele sai em pedaços que ninguém anota: o café, a corrida de aplicativo, a assinatura que você esqueceu que tinha. Um por um, parece pouco.",
+      receiptTitle: "Uma semana qualquer",
+      receiptNote: "Exemplo",
+      total: "Somou",
+      punch:
+        "Quem anota vê isso acontecendo. Quem não anota descobre na fatura.",
+      items: {
+        coffee: "Café",
+        ride: "Corrida de app",
+        bakery: "Padaria",
+        streaming: "Assinatura",
+        delivery: "Delivery",
+        pharmacy: "Farmácia",
+        parking: "Estacionamento",
+        snack: "Lanche",
+      },
+    },
+    how: {
+      kicker: "Como funciona",
+      title: "Comprou? Anotou.",
+      lead: "Leva menos tempo que guardar o troco na carteira.",
+      steps: {
+        open: {
+          title: "Abra o BROC",
+          body: "Ele fica na tela inicial do celular, ao lado dos seus apps. Um toque abre, outro toque em Lançar gasto.",
+        },
+        type: {
+          title: "Digite o valor e toque na categoria",
+          body: "O teclado já abre nos números. A data já vem com hoje e a forma de pagamento já vem marcada. Só troque se precisar.",
+        },
+        save: {
+          title: "Toque em Anotar",
+          body: "Pronto. O gasto entra no mês, no total e na conta de quem pagou.",
+        },
+      },
+    },
+    month: {
+      kicker: "No fim do mês",
+      title: "Abra o resumo e entenda o mês sem fazer conta.",
+      summary: {
+        title: "Para onde foi cada real",
+        body: "O total do mês, o gasto de cada categoria e a comparação com o mês anterior.",
+      },
+      card: {
+        title: "Cartão e parcelas",
+        body: "A compra parcelada cai certa em cada fatura. Você vê quanto vence e marca quando pagar.",
+      },
+      bills: {
+        title: "Contas fixas",
+        body: "Aluguel, internet, academia. Cadastre uma vez e elas aparecem todo mês no que ainda vai vencer.",
+      },
+      benefit: {
+        title: "VR e VA",
+        body: "O saldo do vale fica separado e vale em qualquer categoria, do mercado à farmácia.",
+      },
+      couple: {
+        title: "Sozinho ou em casal",
+        body: "Cada um anota no próprio celular. O resumo mostra quem gastou o quê, sem ninguém precisar perguntar.",
+      },
+    },
+    who: {
+      kicker: "Para quem",
+      title: "Para quem já tentou se organizar e cansou.",
+      quit: {
+        title: "Largou a planilha em março",
+        body: "Planilha pede computador, fórmula e força de vontade. O BROC pede o celular que já está na sua mão.",
+      },
+      lost: {
+        title: "Chega no dia 20 sem saber como",
+        body: "O salário cai, as contas saem e o resto evapora. Anotando, você vê em que dia e em quê.",
+      },
+      shared: {
+        title: "Divide a casa com alguém",
+        body: "Os dois anotam e o BROC soma. Acabou o print de comprovante no grupo da família.",
+      },
+    },
+    install: {
+      kicker: "Na tela inicial",
+      title: "Fica no celular como um app. Sem loja, sem download.",
+      lead: "O BROC abre no navegador, mas você pode pôr o ícone na tela inicial. A partir daí ele abre em tela cheia, como qualquer outro app.",
+      iphone: "iPhone",
+      android: "Android",
+      iphoneSteps: {
+        one: "Abra o BROC no Safari. No iPhone, só o Safari põe sites na tela inicial.",
+        two: "Toque em Compartilhar, o quadrado com a seta para cima.",
+        three: "Role a lista e toque em Adicionar à Tela de Início.",
+        four: "Toque em Adicionar. O brócolis aparece entre os seus apps.",
+      },
+      androidSteps: {
+        one: "Abra o BROC no Chrome.",
+        two: "Toque nos três pontinhos, no canto de cima.",
+        three:
+          "Toque em Instalar app. Em alguns celulares o nome é Adicionar à tela inicial.",
+        four: "Confirme. O brócolis aparece entre os seus apps.",
+      },
+      phoneLabel:
+        "Tela inicial de um celular com o ícone do BROC entre outros apps.",
+    },
+    faq: {
+      title: "Perguntas",
+      free: {
+        q: "É grátis mesmo?",
+        a: "É. Você cria a conta e usa tudo, sem cartão de crédito.",
+      },
+      bank: {
+        q: "Preciso dar a senha do meu banco?",
+        a: "Não. O BROC não se conecta a banco nenhum. Você anota o que gastou, e nenhuma senha de banco passa por aqui.",
+      },
+      devices: {
+        q: "Funciona no iPhone e no Android?",
+        a: "Nos dois, e no computador também. É só abrir o site. Para ficar com cara de app, ponha na tela inicial.",
+      },
+      couple: {
+        q: "Dá para usar em casal?",
+        a: "Dá. Quem cria a casa convida a outra pessoa por um link. Cada um anota no seu celular e os gastos aparecem para os dois.",
+      },
+      privacy: {
+        q: "Quem vê os meus gastos?",
+        a: "Só as pessoas da sua casa. Cada casa fica separada no banco de dados, e uma não enxerga a outra.",
+      },
+      sheet: {
+        q: "Já tenho uma planilha. Começo do zero?",
+        a: "Não precisa. Dá para importar a planilha no modelo do BROC e seguir dali.",
+      },
+    },
+    final: {
+      title: "Seu próximo gasto pode ser o primeiro anotado.",
+      body: "Criar a conta leva menos de um minuto.",
+      cta: "Criar conta grátis",
+    },
+    footer: {
+      madeBy: "Desenvolvido por",
+      tagline: "Para saber para onde vai o seu dinheiro.",
+      rights: "© 2026 BROC. Todos os direitos reservados.",
+    },
+    mock: {
+      month: "Gastos do mês",
+      today: "Hoje",
+      newExpense: "Lançar gasto",
+      bakery: "Padaria",
+      groceries: "Mercado",
+      ride: "Corrida de app",
+      movies: "Cinema",
+      pharmacy: "Farmácia",
+      card: "Cartão de crédito",
+      cardDue: "Vence dia 10",
+      rent: "Aluguel",
+      internet: "Internet",
+      gym: "Academia",
+      benefitBalance: "Saldo do VR",
+      installment: "Parcela {n} de {total}",
+      us: "Nós",
+      partnerA: "Nicole",
+      partnerB: "Renan",
+      vsLast: "12% a menos que no mês passado",
+    },
   },
   social: {
     google: "Continuar com Google",
     or: "ou",
   },
-  forgot: {
-    metaTitle: "Esqueci a senha | BROC.",
-    title: "Esqueci a senha",
-    lead: "Digite o e-mail da sua conta. Se ele existir, enviamos um link para escolher uma nova senha.",
-    email: "E-mail",
-    submit: "Enviar link",
-    sent: "Pronto. Se esse e-mail tem conta no BROC, o link chega em alguns minutos. Olhe também o spam.",
-    back: "Voltar para entrar",
-  },
-  reset: {
-    metaTitle: "Nova senha | BROC.",
-    title: "Escolha a nova senha",
-    password: "Nova senha",
-    submit: "Salvar nova senha",
-    invalidTitle: "Este link não vale mais",
-    invalidLead:
-      "Ele pode ter vencido (vale 1 hora) ou já ter sido usado. Peça um novo.",
-    requestNew: "Pedir novo link",
-  },
   signIn: {
-    forgot: "Esqueci minha senha",
-    resetDone: "Senha trocada. Entre com a nova.",
     metaTitle: "Entrar | BROC.",
     title: "Que bom te ver.",
     email: "E-mail",
@@ -125,7 +272,8 @@ export const ptBR = {
     name: "Como você quer ser chamado?",
     email: "E-mail",
     password: "Senha",
-    passwordHint: "Pelo menos 10 caracteres. Uma frase curta funciona bem.",
+    passwordHint:
+      "Pelo menos 10 caracteres. Uma frase curta funciona bem. Guarde bem: não há como recuperar a senha.",
     submit: "Criar conta",
     hasAccount: "Já tem conta?",
     signInLink: "Entrar",
@@ -205,6 +353,17 @@ export const ptBR = {
     leisure: "Lazer",
     health: "Saúde e higiene",
     education: "Educação",
+  },
+  streak: {
+    doneOne: "1 dia seguido anotando.",
+    doneMany: "{n} dias seguidos anotando.",
+    keepOne: "Você anotou ontem. Anote hoje e a sequência continua.",
+    keepMany:
+      "Você está há {n} dias seguidos anotando. Anote hoje para manter a sequência.",
+    restart:
+      "Faz um tempo que você não anota. Que tal anotar o gasto de hoje e começar uma nova sequência?",
+    cta: "Anotar agora",
+    label: "Sequência de dias",
   },
   categoryPage: {
     metaTitle: "Categorias | BROC.",
@@ -368,11 +527,17 @@ export const ptBR = {
     saved: "Perfil salvo.",
     settings: "Configurações",
     houseCurrency: "Moeda da casa",
-    houseLanguage: "Idioma",
-    languageValue: "Português (Brasil)",
     tools: "Ferramentas",
     importLink: "Importar planilha",
     importHint: "Para trazer o histórico de uma planilha no padrão do BROC.",
+    appearance: "Aparência",
+    appearanceHint: "Vale só neste aparelho.",
+    themeLight: "Claro",
+    themeDark: "Escuro",
+    themeSystem: "Igual ao aparelho",
+    languageLabel: "Idioma",
+    languageHint:
+      "Cada pessoa lê o BROC no seu idioma. O formato do dinheiro e das datas segue o da casa.",
     categoriesLink: "Categorias",
     categoriesHint: "Tire as que você não usa e crie as suas.",
   },

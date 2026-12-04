@@ -1,7 +1,8 @@
-import { getMessages } from "@/i18n";
-
 // "BROC." em Bricolage 800; o ponto é folha no claro e lima no escuro (11.5).
-// Ao lado, menor, o produto: hoje "finance"; depois "fitness" e "diet" (S-81).
+// Ao lado, menor, o produto: hoje "finance"; depois "fitness" e "diet".
+// Nome do produto: não muda com o idioma.
+const PRODUCT = "finance";
+
 export function Wordmark({
   className = "",
   tone = "auto",
@@ -19,7 +20,7 @@ export function Wordmark({
         BROC<span className={dot}>.</span>
       </span>
       <span className="font-display text-[0.55em] font-semibold tracking-wide opacity-70">
-        {getMessages().common.product}
+        {PRODUCT}
       </span>
     </span>
   );

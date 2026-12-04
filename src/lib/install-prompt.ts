@@ -1,4 +1,4 @@
-// Convite para instalar o app (F6-09): só na terceira visita, nunca para quem já
+// Convite para instalar o app: só na terceira visita, nunca para quem já
 // instalou, e some de vez quando a pessoa dispensa.
 export const INSTALL_AFTER_VISITS = 3;
 export const INSTALL_STORAGE_KEY = "broc.install";

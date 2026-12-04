@@ -5,8 +5,8 @@ import type { Db, Tx } from "@/db/with-workspace";
 import { withActor } from "@/db/with-workspace";
 import { newId } from "@/lib/ids";
 
-// Convite por link (S-79): o link leva a uma pessoa que já está na casa sem login
-// (S-75) e liga a conta dela a esse lugar. O token só existe no link; no banco fica
+// Convite por link: o link leva a uma pessoa que já está na casa sem login
+// e liga a conta dela a esse lugar. O token só existe no link; no banco fica
 // o hash. Vale uma vez, expira em 7 dias e todo erro de "link ruim" tem o mesmo
 // código, para ninguém descobrir se um token existiu.
 
@@ -204,7 +204,7 @@ export async function listOpenInvites(tx: Tx): Promise<string[]> {
   return rows.map((r) => r.memberId);
 }
 
-// Cancelar o link aberto de uma pessoa (G3-03). O link já entregue passa a valer como
+// Cancelar o link aberto de uma pessoa. O link já entregue passa a valer como
 // inválido, igual a um link que nunca existiu. Sem convite aberto, não faz nada.
 export async function revokeInvite(
   db: Db,

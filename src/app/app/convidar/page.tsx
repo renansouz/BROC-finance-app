@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { revokeInviteAction } from "@/app/actions";
-import { Mascot } from "@/components/mascot";
-import { Wordmark } from "@/components/wordmark";
-import { fill, getMessages } from "@/i18n";
+import { PageShell } from "@/components/page-shell";
+import { PageTitle } from "@/components/page-title";
+import { fill } from "@/i18n";
+import { pageMeta } from "@/i18n/meta";
+import { getMessages } from "@/i18n/server";
 import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
@@ -16,44 +15,18 @@ import {
 } from "@/lib/session";
 import { InviteCard } from "./card";
 
-export const metadata: Metadata = {
-  title: getMessages().inviteManage.metaTitle,
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = () => pageMeta((m) => m.inviteManage.metaTitle);
 
 export default function ConvidarPage() {
-  const m = getMessages();
   return (
-    <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <header className="flex min-h-12 items-center justify-between">
-          <Wordmark className="text-2xl text-ink" />
-          <Link
-            href="/app"
-            className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
-          >
-            {m.inviteManage.back}
-          </Link>
-        </header>
-        <Suspense
-          fallback={
-            <div
-              className="flex flex-1 items-center justify-center"
-              aria-busy="true"
-            >
-              <Mascot pose="pensando" size={96} />
-            </div>
-          }
-        >
-          <Gate />
-        </Suspense>
-      </div>
-    </main>
+    <PageShell backHref="/app" back={(m) => m.inviteManage.back}>
+      <Gate />
+    </PageShell>
   );
 }
 
 async function Gate() {
-  const m = getMessages();
+  const m = await getMessages();
   const user = await requireUser();
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
@@ -63,12 +36,7 @@ async function Gate() {
   const open = new Set(await openInvitesOf(current.house.workspaceId));
   return (
     <>
-      <section className="pt-[clamp(0.75rem,3dvh,1.5rem)] pb-4 animate-rise">
-        <h1 className="font-display text-[clamp(1.6rem,7.5vw,2rem)] font-bold leading-tight text-ink">
-          {m.inviteManage.title}
-        </h1>
-        <p className="mt-2 text-base text-muted">{m.inviteManage.lead}</p>
-      </section>
+      <PageTitle title={m.inviteManage.title} lead={m.inviteManage.lead} />
       {waiting.length === 0 ? (
         <p className="rounded-2xl border-2 border-line bg-surface px-5 py-4 text-base text-muted">
           {m.inviteManage.everyoneIn}

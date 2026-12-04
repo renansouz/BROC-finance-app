@@ -24,9 +24,9 @@ import { createTransaction, LedgerError } from "@/domain/ledger/service";
 import { competenceMonth, isValidCalendarDate } from "@/lib/dates";
 import { newId } from "@/lib/ids";
 
-// Anotar um gasto (E3). Por cima do createTransaction do ledger, que já valida
+// Anotar um gasto. Por cima do createTransaction do ledger, que já valida
 // conta, categoria e as regras do VR: aqui entram as regras de quem anota.
-//  - O meio de pagamento precisa ser da pessoa que anota (S-78).
+//  - O meio de pagamento precisa ser da pessoa que anota.
 //  - "De quem é": dividido (da casa), meu, ou de outra pessoa da casa.
 //  - A chave do formulário torna o envio idempotente: clique duplo grava uma vez.
 
@@ -120,7 +120,7 @@ export async function recordExpenseIn(
   return { id: row.id, created: true };
 }
 
-// O meio precisa ser de quem anota (S-78): devolve o portador dela.
+// O meio precisa ser de quem anota: devolve o portador dela.
 async function myHolderFor(tx: Tx, actor: Actor, instrumentId: string) {
   const [mine] = await tx
     .select({
@@ -224,7 +224,7 @@ export async function ownerFor(
   return { ownership: "individual", ownerMemberId: person.id };
 }
 
-// Só quem anotou edita ou exclui (PROPOSED, S-80). Gasto de outra pessoa, de outra
+// Só quem anotou edita ou exclui. Gasto de outra pessoa, de outra
 // casa ou já excluído dá o mesmo erro: não existe para quem pede.
 const mineToChange = (actor: Actor, id: string) =>
   and(
@@ -459,7 +459,7 @@ const refundInput = z.strictObject({
   key: id,
 });
 
-// Estorno total de uma compra (F3-09). Só quem anotou estorna. No crédito, as parcelas
+// Estorno total de uma compra. Só quem anotou estorna. No crédito, as parcelas
 // ainda não cobradas são canceladas e o já cobrado volta como crédito na fatura.
 export async function refundExpense(
   db: Db,

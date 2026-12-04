@@ -3,7 +3,8 @@
 /* Tema escuro só por classe (.dark), não pelo sistema: o app é claro (S-72). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
+:root,
+.theme-light {
   color-scheme: light;
   --brand-forest: #072718;
   --brand-leaf-deep: #0a7a3a;
@@ -116,6 +117,32 @@ body {
   }
 }
 
+/* Abertura (F6-12): marca por cima do conteúdo por ~0,6 s e some. Nasce escondida;
+   um script no HTML, antes da primeira pintura, só a mostra na primeira abertura da
+   sessão e nunca com movimento reduzido. Não segura o conteúdo: ele carrega por baixo. */
+.broc-splash {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  background: var(--color-bg);
+  pointer-events: none;
+}
+html[data-splash] .broc-splash {
+  display: flex;
+  animation: broc-splash-out 250ms ease 600ms forwards;
+}
+@keyframes broc-splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 /* O preflight do Tailwind 4 tira o cursor de mão dos botões: devolve em tudo que
    é clicável, menos o que está desabilitado. */
 @layer base {
@@ -127,5 +154,210 @@ body {
   }
   button:disabled {
     cursor: not-allowed;
+  }
+}
+
+/* ---------- Landing ---------- */
+
+@keyframes broc-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes broc-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes broc-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes broc-ping {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@keyframes broc-underline {
+  from {
+    background-size: 0% 0.16em;
+  }
+}
+
+/* Entrada do topo: uma vez, ao abrir. */
+.hero-in {
+  animation: broc-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* Grifo verde-lima sob a segunda linha do título; acompanha a quebra de linha. */
+.hero-underline {
+  background:
+    linear-gradient(var(--brand-lime), var(--brand-lime)) no-repeat 0 92% / 100%
+    0.16em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-bottom: 0.04em;
+  animation: broc-underline 900ms cubic-bezier(0.65, 0, 0.35, 1) 500ms both;
+}
+/* Ilustração do topo: o fundo cresce, o celular sobe e o mascote chega por último. */
+@keyframes broc-hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(48px) scale(0.94);
+  }
+}
+@keyframes broc-hero-pop {
+  from {
+    opacity: 0;
+    transform: translate(-24px, 24px) scale(0.7) rotate(-12deg);
+  }
+}
+@keyframes broc-hero-blob {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+}
+.hero-rise {
+  animation: broc-hero-rise 1100ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+}
+.hero-mascot {
+  animation: broc-hero-pop 900ms cubic-bezier(0.34, 1.4, 0.64, 1) 700ms both;
+}
+.hero-blob {
+  animation: broc-hero-blob 1400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+html:has(.theme-light) {
+  scroll-behavior: smooth;
+}
+
+/* Tamanho dos celulares desenhados (300 x 630 px) em cada largura de tela. */
+.hero-phone-wrap {
+  zoom: 0.84;
+}
+.install-phone-wrap {
+  zoom: 0.8;
+}
+@media (min-width: 640px) {
+  .hero-phone-wrap {
+    zoom: 0.95;
+  }
+  .install-phone-wrap {
+    zoom: 0.9;
+  }
+}
+@media (min-width: 1024px) {
+  .hero-phone-wrap,
+  .install-phone-wrap {
+    zoom: 1;
+  }
+}
+
+/* Cupom com a borda de baixo picotada. */
+.receipt {
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+    50% / 22px 100%;
+}
+
+/* Blocos que entram ao aparecer (src/components/landing/motion.tsx). Sem a classe
+   reveal-on no <html> (sem JavaScript ou com menos movimento), já estão no lugar. */
+.reveal-on [data-reveal] {
+  transition:
+    opacity 1000ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 1000ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--d, 0ms);
+}
+.reveal-on [data-reveal]:not([data-shown]) {
+  opacity: 0;
+  transform: translateY(40px) scale(0.98);
+}
+
+/* Cabeçalho: transparente no topo, ganha fundo quando a página rola. */
+.landing-header {
+  background: color-mix(in oklab, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes broc-header-in {
+      from {
+        background: transparent;
+        border-bottom-color: transparent;
+        backdrop-filter: none;
+      }
+    }
+    .landing-header {
+      animation: broc-header-in linear both;
+      animation-timeline: scroll();
+      animation-range: 0 80px;
+    }
+
+    /* O celular do topo se inclina e recua de leve conforme a página desce. */
+    @keyframes broc-phone-away {
+      to {
+        transform: translateY(-32px) rotate(-3deg) scale(0.96);
+      }
+    }
+    .hero-phone {
+      animation: broc-phone-away linear both;
+      animation-timeline: scroll();
+      animation-range: 0 70vh;
+    }
+
+    /* Itens do cupom e barras do resumo entram conforme passam pela tela. */
+    @keyframes broc-row-in {
+      from {
+        opacity: 0;
+        transform: translateX(-16px);
+      }
+    }
+    .receipt-row {
+      animation: broc-row-in linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i) * 4%) cover calc(18% + var(--i) * 4%);
+    }
+    @keyframes broc-bar-grow {
+      from {
+        transform: scaleX(0);
+      }
+    }
+    .bar {
+      transform-origin: left;
+      animation: broc-bar-grow linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-in,
+  .hero-underline,
+  .hero-rise,
+  .hero-mascot,
+  .hero-blob {
+    animation: none;
+  }
+  html:has(.theme-light) {
+    scroll-behavior: auto;
   }
 }

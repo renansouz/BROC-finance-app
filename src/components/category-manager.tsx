@@ -160,7 +160,7 @@ export function CategoryManager({ items, from, copy, errors }: Props) {
           defaultValue={state.values?.name}
           error={nameError ? errors[nameError] : undefined}
         />
-        <Button type="submit" pending={pending}>
+        <Button type="submit" variant="secondary" pending={pending}>
           {copy.addSubmit}
         </Button>
       </form>

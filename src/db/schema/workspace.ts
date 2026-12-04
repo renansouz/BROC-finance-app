@@ -12,7 +12,7 @@ import { authUsers } from "./auth";
 import { auditColumns, pk, softDelete } from "./columns";
 import { memberRoleEnum, workspaceKindEnum } from "./enums";
 
-// Idioma, país, moeda e fuso são coisas separadas e moram na casa (S-29).
+// Idioma, país, moeda e fuso são coisas separadas e moram na casa.
 export const workspaces = pgTable(
   "workspaces",
   {
@@ -36,7 +36,7 @@ export const workspaceId = () =>
     .notNull()
     .references(() => workspaces.id);
 
-// Membro é uma pessoa da casa. Pode existir antes de ter login (S-75): o convite
+// Membro é uma pessoa da casa. Pode existir antes de ter login: o convite
 // liga a conta dela depois. Com login, user_id aponta para auth.user.
 export const members = pgTable(
   "members",
@@ -78,8 +78,8 @@ export const holders = pgTable(
   ],
 );
 
-// Convite por link (S-79): liga um login à pessoa que já existe na casa sem login
-// (S-75). Só o hash do token fica no banco; vale uma vez e expira.
+// Convite por link: liga um login à pessoa que já existe na casa sem login
+//. Só o hash do token fica no banco; vale uma vez e expira.
 export const invites = pgTable(
   "invites",
   {

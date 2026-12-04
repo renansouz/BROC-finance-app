@@ -1,4 +1,4 @@
-// Cores do BROC. Base: as cores amostradas do mascote em 2026-12-03 (S-60),
+// Cores do BROC. Base: as cores amostradas do mascote em 2026-12-03,
 // com o mel da paleta A (aprovada pelo Renan) reservado ao benefício, como o VR.
 // Esta é a fonte; o globals.css repete os valores e um teste confere que batem.
 // Receita é verde, despesa é neutra: ver tudo que sai em vermelho cansa.

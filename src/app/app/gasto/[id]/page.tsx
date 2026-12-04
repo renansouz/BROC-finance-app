@@ -1,10 +1,9 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Suspense } from "react";
 import { ExpenseForm } from "@/app/app/lancar/form";
-import { Mascot } from "@/components/mascot";
-import { getMessages } from "@/i18n";
+import { FormShell } from "@/components/form-shell";
+import { pageMeta } from "@/i18n/meta";
+import { getMessages } from "@/i18n/server";
 import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
@@ -16,31 +15,15 @@ import {
 } from "@/lib/session";
 import { RefundCard } from "./refund";
 
-export const metadata: Metadata = {
-  title: getMessages().expense.editTitle,
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = () => pageMeta((m) => m.expense.editTitle);
 
 export default function EditarGastoPage({
   params,
 }: PageProps<"/app/gasto/[id]">) {
   return (
-    <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),1rem)]">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <Suspense
-          fallback={
-            <div
-              className="flex flex-1 items-center justify-center"
-              aria-busy="true"
-            >
-              <Mascot pose="pensando" size={96} />
-            </div>
-          }
-        >
-          <Gate params={params} />
-        </Suspense>
-      </div>
-    </main>
+    <FormShell>
+      <Gate params={params} />
+    </FormShell>
   );
 }
 
@@ -54,7 +37,7 @@ async function Gate({ params }: Pick<PageProps<"/app/gasto/[id]">, "params">) {
   const expense = await expenseToEdit(house, id);
   if (!expense) notFound();
   const data = await expenseFormData(house);
-  const m = getMessages();
+  const m = await getMessages();
   const others = data.people.filter((p) => p.memberId !== house.memberId);
   if (expense.refunded) {
     return (

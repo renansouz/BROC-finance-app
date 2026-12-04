@@ -1,30 +1,19 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CategoryManager } from "@/components/category-manager";
+import { Loading } from "@/components/loading";
 import { Mascot } from "@/components/mascot";
-import { getMessages } from "@/i18n";
+import { pageMeta } from "@/i18n/meta";
+import { getMessages } from "@/i18n/server";
 import { stepPath } from "@/lib/onboarding";
 import { categoriesOf, currentStep, requireUser } from "@/lib/session";
 
-export const metadata: Metadata = {
-  title: getMessages().categoryPage.metaTitle,
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = () => pageMeta((m) => m.categoryPage.metaTitle);
 
 export default function CategoriasComecarPage() {
   return (
-    <Suspense
-      fallback={
-        <div
-          className="flex flex-1 items-center justify-center"
-          aria-busy="true"
-        >
-          <Mascot pose="pensando" size={96} />
-        </div>
-      }
-    >
+    <Suspense fallback={<Loading />}>
       <Gate />
     </Suspense>
   );
@@ -33,7 +22,7 @@ export default function CategoriasComecarPage() {
 // Passo opcional, só de quem criou a casa e só depois do pagamento. Quem não é o dono
 // (por exemplo, quem entrou por convite) vai direto para o app.
 async function Gate() {
-  const m = getMessages();
+  const m = await getMessages();
   const user = await requireUser();
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));

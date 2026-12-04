@@ -1,9 +1,9 @@
 import Image from "next/image";
 
-// Poses do BROC (public/broc, fora do Git até a A-02, direitos das imagens).
+// Poses do BROC (public/broc).
 // Medida real de cada recorte: a altura declarada precisa bater com a da imagem,
 // senão o navegador redimensiona e a página pula ao carregar.
-// Mapa de uso (S-61): acenando = boas-vindas, feliz = início vazio, pensando =
+// Mapa de uso: acenando = boas-vindas, feliz = início vazio, pensando =
 // carregando, apontando-direita = dica, dando-joia = salvo, contente = saldo
 // positivo, celebrando = conquista, aliviado = fatura paga, medo = falha do sistema
 // (nunca para julgar um gasto).

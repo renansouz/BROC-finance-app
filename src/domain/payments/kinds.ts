@@ -1,4 +1,4 @@
-// Tipos de meio de pagamento que a pessoa escolhe (S-76). Arquivo sem banco, para a
+// Tipos de meio de pagamento que a pessoa escolhe. Arquivo sem banco, para a
 // validação dos formulários poder usar sem puxar o driver do Postgres.
 export const paymentKinds = [
   "pix",

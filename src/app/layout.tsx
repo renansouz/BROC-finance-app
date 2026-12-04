@@ -1,13 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { getLocale } from "@/i18n";
-import { APPLE_ICON_SIZE } from "@/lib/pwa";
+import { Suspense } from "react";
+import { LangSync } from "@/components/lang-sync-server";
+import { defaultLocale } from "@/i18n/config";
+import { SPLASH_INIT_SCRIPT } from "@/lib/splash";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { display, mono, sans } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "BROC.",
   applicationName: "BROC.",
-  icons: { apple: `/pwa-icon/${APPLE_ICON_SIZE}` },
   appleWebApp: { capable: true, title: "BROC.", statusBarStyle: "default" },
 };
 
@@ -21,10 +23,26 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang={getLocale()}
+      lang={defaultLocale}
+      suppressHydrationWarning
       className={`${sans.variable} ${mono.variable} ${display.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: texto fixo de src/lib/theme.ts, sem dado do usuário
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: texto fixo de src/lib/splash.ts, sem dado do usuário
+          dangerouslySetInnerHTML={{ __html: SPLASH_INIT_SCRIPT }}
+        />
+      </head>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <Suspense fallback={null}>
+          <LangSync />
+        </Suspense>
+      </body>
     </html>
   );
 }

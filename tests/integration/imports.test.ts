@@ -9,7 +9,7 @@ import {
 import { importSheet, listImports, undoImport } from "@/domain/imports/service";
 import { SHEET_HEADER } from "@/domain/imports/sheet";
 import { createPaymentMethods } from "@/domain/payments/service";
-import { getMessages } from "@/i18n";
+import { messagesFor } from "@/i18n";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -22,7 +22,7 @@ afterAll(async () => {
 });
 
 const H = SHEET_HEADER.join(";");
-const labels = getMessages().categories as Record<string, string>;
+const labels = messagesFor("pt-BR").categories as Record<string, string>;
 
 async function family() {
   const userId = newId();

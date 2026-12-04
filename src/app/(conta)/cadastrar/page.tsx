@@ -1,14 +1,17 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 import { GoogleButton } from "@/components/google-button";
+import { LanguageSwitch } from "@/components/language-switch";
+import { Loading } from "@/components/loading";
 import { Mascot } from "@/components/mascot";
-import { getMessages } from "@/i18n";
+import { pageMeta } from "@/i18n/meta";
+import { getLocale, getMessages } from "@/i18n/server";
 import { SignUpForm } from "./form";
 
-export const metadata: Metadata = { title: getMessages().signUp.metaTitle };
+export const generateMetadata = () =>
+  pageMeta((m) => m.signUp.metaTitle, { index: true });
 
-export default function CadastrarPage() {
-  const m = getMessages();
+async function Content() {
+  const m = await getMessages();
   return (
     <>
       <header className="flex items-end gap-3 pt-[clamp(0.75rem,4dvh,2rem)] pb-[clamp(0.75rem,3dvh,1.5rem)]">
@@ -32,6 +35,15 @@ export default function CadastrarPage() {
         <GoogleButton />
       </Suspense>
       <SignUpForm copy={m.signUp} common={m.common} errors={m.errors} />
+      <LanguageSwitch current={await getLocale()} compact />
     </>
+  );
+}
+
+export default function CadastrarPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Content />
+    </Suspense>
   );
 }

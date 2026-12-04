@@ -1,18 +1,21 @@
-import { defaultLocale, type Locale } from "./config";
+import type { Locale } from "./config";
+import { en } from "./messages/en";
 import { type Messages, ptBR } from "./messages/pt-BR";
 
 export type { ErrorCode, Messages } from "./messages/pt-BR";
 
-const catalogs: Record<Locale, Messages> = { "pt-BR": ptBR };
+const catalogs: Record<Locale, Messages> = { "pt-BR": ptBR, en };
 
-// Hoje sempre pt-BR. Quando o inglês entrar, o idioma vem da preferência da pessoa
-// (cookie) dentro do Suspense, e a landing ganha /en para o Google (E13).
-export function getLocale(): Locale {
-  return defaultLocale;
+// Catálogo de um idioma conhecido, sem ler a requisição: para páginas estáticas
+// (landing), código fora de uma requisição e testes.
+export function messagesFor(locale: Locale): Messages {
+  return catalogs[locale];
 }
 
-export function getMessages(locale: Locale = getLocale()): Messages {
-  return catalogs[locale];
+// Nomes das categorias padrão em todos os idiomas: quem cria uma categoria própria não
+// pode repetir nenhum deles.
+export function defaultCategoryNamesAllLocales(): string[] {
+  return Object.values(catalogs).flatMap((c) => Object.values(c.categories));
 }
 
 // Troca {chave} pelo valor: fill("Oi, {name}.", { name: "Renan" }).

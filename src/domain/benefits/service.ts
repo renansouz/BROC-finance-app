@@ -11,10 +11,10 @@ import { type Db, type Tx, withActor } from "@/db/with-workspace";
 import { createTransaction } from "@/domain/ledger/service";
 import { isValidCalendarDate } from "@/lib/dates";
 
-// VR e VA (E7): recarga mensal e saldo, separados do dinheiro livre (FR-19). Só quem
+// VR e VA: recarga mensal e saldo, separados do dinheiro livre (FR-19). Só quem
 // tem um meio de VR vê e mexe nisso; quem não tem não tem nenhuma seção sobre o VR.
 // A recarga não é receita nem consumo: só enche o saldo do VR. O gasto no VR vale em
-// qualquer categoria (S-93), como qualquer outro gasto.
+// qualquer categoria, como qualquer outro gasto.
 
 type Actor = { workspaceId: string; memberId: string };
 

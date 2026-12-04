@@ -1,7 +1,7 @@
 import { isValidCalendarDate } from "@/lib/dates";
 import { parseMoneyInput } from "@/lib/money";
 
-// Importar planilha (E10). O BROC só aceita o padrão dele, na ordem das colunas. Qualquer
+// Importar planilha. O BROC só aceita o padrão dele, na ordem das colunas. Qualquer
 // coisa fora disso é recusada inteira, com o motivo: melhor recusar do que adivinhar
 // uma coluna e gravar dinheiro no lugar errado.
 

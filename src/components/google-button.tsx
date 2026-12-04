@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { signInGoogleAction } from "@/app/actions";
-import { getMessages } from "@/i18n";
+import { getMessages } from "@/i18n/server";
 import { googleEnabled } from "@/lib/auth-server";
 import { NextField } from "./next-param";
 
@@ -37,7 +37,7 @@ function GoogleG() {
 export async function GoogleButton() {
   await connection();
   if (!googleEnabled()) return null;
-  const m = getMessages();
+  const m = await getMessages();
   return (
     <div className="flex flex-col gap-3 pb-[clamp(0.75rem,2.5dvh,1.25rem)]">
       <form action={signInGoogleAction}>

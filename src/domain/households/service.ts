@@ -26,7 +26,7 @@ const createHouseInput = z.strictObject({
 // Cria a casa, quem a criou como dono e o portador dele, numa transação só.
 // Usa withWorkspace com o id da casa nova: as políticas de isolamento já permitem
 // gravar exatamente essa casa e nenhuma outra. O userId vem da sessão; o banco ainda
-// não confere que ele existe (a chave estrangeira de members.user_id é a F2-09).
+// não confere que ele existe (members.user_id tem chave estrangeira).
 export async function createHouse(db: Db, userId: string, raw: unknown) {
   if (!validate(userId)) {
     throw new RangeError("createHouse espera o id do usuário como UUID");
@@ -40,15 +40,15 @@ export async function createHouse(db: Db, userId: string, raw: unknown) {
 
 type HouseInput = z.infer<typeof createHouseInput>;
 
-// As 6 categorias da planilha do casal (S-77). O nome vem do catálogo de idioma pela
-// chave; a pessoa cria as suas depois. VR (vale-refeição) só vale em alimentação.
+// As 6 categorias da planilha do casal. O nome vem do catálogo de idioma pela
+// chave; a pessoa cria as suas depois. O vale (VR/VA) vale em qualquer categoria.
 export const defaultCategories = [
-  { key: "food", benefitAllowed: true },
-  { key: "transport", benefitAllowed: false },
-  { key: "housing", benefitAllowed: false },
-  { key: "leisure", benefitAllowed: false },
-  { key: "health", benefitAllowed: false },
-  { key: "education", benefitAllowed: false },
+  { key: "food" },
+  { key: "transport" },
+  { key: "housing" },
+  { key: "leisure" },
+  { key: "health" },
+  { key: "education" },
 ] as const;
 
 // Grava casa, dono e portador. Quem chama já abriu a transação com app.workspace_id.
@@ -81,7 +81,6 @@ async function insertHouse(
       id: newId(),
       workspaceId,
       systemKey: c.key,
-      benefitAllowed: c.benefitAllowed,
     })),
   );
   return { workspaceId, memberId, holderId };
@@ -140,7 +139,7 @@ const peopleInput = z.strictObject({
   names: z.array(z.string().trim().min(1).max(60)).min(1).max(8),
 });
 
-// Pessoas da família antes do login (S-75): membro sem user_id e o portador dela.
+// Pessoas da família antes do login: membro sem user_id e o portador dela.
 // Quem chama garante que a casa é da pessoa logada (o id vem da sessão, nunca do form).
 export async function addPeople(db: Db, workspaceId: string, raw: unknown) {
   const { names } = peopleInput.parse(raw);
@@ -191,7 +190,6 @@ export async function listCategories(tx: Tx) {
       id: categories.id,
       systemKey: categories.systemKey,
       name: categories.name,
-      benefitAllowed: categories.benefitAllowed,
     })
     .from(categories)
     .where(isNull(categories.deletedAt));

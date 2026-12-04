@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import {
   createBillAction,
   deleteBillAction,
@@ -12,6 +12,7 @@ import { ChipGroup } from "@/components/ui/chip-group";
 import { Field } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import type { Messages } from "@/i18n";
+import { useScrollToError } from "@/lib/use-scroll-to-error";
 
 type Option = { value: string; label: string };
 export type BillInitial = {
@@ -46,6 +47,8 @@ export function BillForm({
     initial ? updateBillAction : createBillAction,
     {},
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  useScrollToError(state, formRef);
   const v = { ...initial, ...state.values };
   const [category, setCategory] = useState(v.categoryId ?? "");
   const [owner, setOwner] = useState(
@@ -61,7 +64,12 @@ export function BillForm({
       <h1 className="font-display text-[clamp(1.6rem,7.5vw,2rem)] font-bold leading-tight text-ink">
         {initial ? copy.formTitleEdit : copy.formTitleNew}
       </h1>
-      <form action={action} noValidate className="flex flex-1 flex-col gap-4">
+      <form
+        ref={formRef}
+        action={action}
+        noValidate
+        className="flex flex-1 flex-col gap-4"
+      >
         {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
         <FormMessage>
           {state.formError ? errors[state.formError] : undefined}

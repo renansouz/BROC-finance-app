@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import {
   deleteExpenseAction,
   expenseAction,
@@ -13,6 +13,7 @@ import { ChipGroup } from "@/components/ui/chip-group";
 import { Field } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import type { Messages } from "@/i18n";
+import { useScrollToError } from "@/lib/use-scroll-to-error";
 
 type Option = { value: string; label: string };
 type MethodOption = Option & { credit: boolean };
@@ -33,7 +34,7 @@ type Props = {
   belongsTo: Option[] | null;
   copy: Messages["expense"];
   errors: Messages["errors"];
-  // Com initial, o formulário edita um gasto existente (S-80).
+  // Com initial, o formulário edita um gasto existente.
   initial?: ExpenseInitial;
 };
 
@@ -52,6 +53,8 @@ export function ExpenseForm({
     initial ? updateExpenseAction : expenseAction,
     {},
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  useScrollToError(state, formRef);
   const v = { ...initial, ...state.values };
   const [category, setCategory] = useState(v.categoryId ?? "");
   const [method, setMethod] = useState(
@@ -73,6 +76,7 @@ export function ExpenseForm({
   return (
     <div className="flex flex-1 flex-col">
       <form
+        ref={formRef}
         action={action}
         noValidate
         className="flex flex-1 flex-col gap-[clamp(0.9rem,2.8dvh,1.5rem)]"

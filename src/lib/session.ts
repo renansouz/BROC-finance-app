@@ -20,6 +20,8 @@ import {
   listPaymentMethods,
 } from "@/domain/payments/service";
 import { monthSummary } from "@/domain/reports/month";
+import { computeStreak, reminderFor } from "@/domain/streak/rules";
+import { recordingDays } from "@/domain/streak/service";
 import { getAuth } from "@/lib/auth-server";
 import { addMonths, toCalendarDate } from "@/lib/dates";
 
@@ -30,7 +32,7 @@ export type CurrentUser = {
 };
 
 // A sessão de verdade, conferida no banco. O primeiro await é sempre headers():
-// assim o Next sabe que a página é dinâmica antes de getAuth() ler o segredo (S-62).
+// assim o Next sabe que a página é dinâmica antes de getAuth() ler o segredo.
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const h = await headers();
   const session = await getAuth().api.getSession({ headers: h });
@@ -73,6 +75,14 @@ export function expenseFormData(house: House) {
     categories: await listCategories(tx),
     people: await listPeople(tx),
   }));
+}
+
+// Sequência de dias anotando de quem está logado, no fuso da casa.
+export async function streakOf(house: House, today: string) {
+  const days = await withWorkspace(getDb(), house.workspaceId, (tx) =>
+    recordingDays(tx, house.memberId, house.timezone),
+  );
+  return reminderFor(computeStreak(days, today), days.length > 0);
 }
 
 export function categoriesOf(workspaceId: string) {

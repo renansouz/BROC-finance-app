@@ -1,6 +1,6 @@
 import { installmentSchedule } from "./installments";
 
-// Estorno de uma compra no crédito (F3-09). O banco cancela as parcelas que ainda não
+// Estorno de uma compra no crédito. O banco cancela as parcelas que ainda não
 // foram cobradas (fatura depois da fatura do estorno) e devolve o que já foi cobrado
 // como crédito na fatura do estorno. A fatura do estorno é a que receberia uma compra
 // feita na data do estorno.

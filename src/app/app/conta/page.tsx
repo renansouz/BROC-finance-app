@@ -1,81 +1,63 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { signOutAction } from "@/app/actions";
-import { Mascot } from "@/components/mascot";
-import { Wordmark } from "@/components/wordmark";
-import { getMessages } from "@/i18n";
+import { LanguageSwitch } from "@/components/language-switch";
+import { LinkCard } from "@/components/link-card";
+import { Notice } from "@/components/notice";
+import { PageShell } from "@/components/page-shell";
+import { PageTitle } from "@/components/page-title";
+import { ThemePicker } from "@/components/theme-picker";
+import { pageMeta } from "@/i18n/meta";
+import { getLocale, getMessages } from "@/i18n/server";
 import { stepPath } from "@/lib/onboarding";
 import { currentStep, requireUser } from "@/lib/session";
 import { ProfileForm } from "./form";
 
-export const metadata: Metadata = {
-  title: getMessages().account.metaTitle,
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = () => pageMeta((m) => m.account.metaTitle);
 
 export default function AccountPage({ searchParams }: PageProps<"/app/conta">) {
-  const m = getMessages();
   return (
-    <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <header className="flex min-h-12 items-center justify-between">
-          <Wordmark className="text-2xl text-ink" />
-          <Link
-            href="/app"
-            className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
-          >
-            {m.account.back}
-          </Link>
-        </header>
-        <Suspense
-          fallback={
-            <div
-              className="flex flex-1 items-center justify-center"
-              aria-busy="true"
-            >
-              <Mascot pose="pensando" size={96} />
-            </div>
-          }
-        >
-          <Content searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <PageShell backHref="/app" back={(m) => m.account.back}>
+      <Content searchParams={searchParams} />
+    </PageShell>
   );
 }
 
 async function Content({
   searchParams,
 }: Pick<PageProps<"/app/conta">, "searchParams">) {
-  const m = getMessages();
+  const m = await getMessages();
   const user = await requireUser();
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
   const { salvo } = await searchParams;
   return (
     <>
-      <section className="pt-[clamp(0.75rem,3dvh,1.5rem)] pb-4 animate-rise">
-        <h1 className="font-display text-[clamp(1.6rem,7.5vw,2rem)] font-bold leading-tight text-ink">
-          {m.account.title}
-        </h1>
-      </section>
-      {salvo ? (
-        <p
-          role="status"
-          className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-ink animate-rise"
-        >
-          <Mascot pose="dando-joia" size={36} />
-          {m.account.saved}
-        </p>
-      ) : null}
+      <PageTitle title={m.account.title} />
+      {salvo ? <Notice params={["salvo"]}>{m.account.saved}</Notice> : null}
       <ProfileForm
         name={user.name}
         image={user.image}
         copy={m.account}
         errors={m.errors}
       />
+      <div className="mt-8">
+        <ThemePicker
+          legend={m.account.appearance}
+          hint={m.account.appearanceHint}
+          labels={{
+            light: m.account.themeLight,
+            dark: m.account.themeDark,
+            system: m.account.themeSystem,
+          }}
+        />
+      </div>
+      <div className="mt-8">
+        <LanguageSwitch
+          current={await getLocale()}
+          legend={m.account.languageLabel}
+          hint={m.account.languageHint}
+        />
+      </div>
       <section className="mt-8 flex flex-col gap-2" aria-labelledby="cfg">
         <h2 id="cfg" className="text-base font-bold text-ink">
           {m.account.settings}
@@ -85,36 +67,22 @@ async function Content({
             <dt className="text-muted">{m.account.houseCurrency}</dt>
             <dd className="font-semibold text-ink">{current.house.currency}</dd>
           </div>
-          <div className="flex justify-between gap-3 px-4 py-3">
-            <dt className="text-muted">{m.account.houseLanguage}</dt>
-            <dd className="font-semibold text-ink">
-              {m.account.languageValue}
-            </dd>
-          </div>
         </dl>
       </section>
       <section className="mt-6 flex flex-col gap-2" aria-labelledby="tools">
         <h2 id="tools" className="text-base font-bold text-ink">
           {m.account.tools}
         </h2>
-        <Link
+        <LinkCard
           href="/app/importar"
-          className="flex min-h-14 flex-col justify-center rounded-2xl border-2 border-line bg-surface px-4 py-2 hover:border-primary focus-visible:outline-3 focus-visible:outline-brand-leaf"
-        >
-          <span className="text-sm font-semibold text-ink">
-            {m.account.importLink}
-          </span>
-          <span className="text-sm text-muted">{m.account.importHint}</span>
-        </Link>
-        <Link
+          title={m.account.importLink}
+          hint={m.account.importHint}
+        />
+        <LinkCard
           href="/app/conta/categorias"
-          className="flex min-h-14 flex-col justify-center rounded-2xl border-2 border-line bg-surface px-4 py-2 hover:border-primary focus-visible:outline-3 focus-visible:outline-brand-leaf"
-        >
-          <span className="text-sm font-semibold text-ink">
-            {m.account.categoriesLink}
-          </span>
-          <span className="text-sm text-muted">{m.account.categoriesHint}</span>
-        </Link>
+          title={m.account.categoriesLink}
+          hint={m.account.categoriesHint}
+        />
       </section>
       <form action={signOutAction} className="mt-8">
         <button

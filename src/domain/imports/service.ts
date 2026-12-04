@@ -17,7 +17,7 @@ import {
   type SheetError,
 } from "./sheet";
 
-// Gravar a planilha (E10). Tudo ou nada: se qualquer linha falha, nada é gravado.
+// Gravar a planilha. Tudo ou nada: se qualquer linha falha, nada é gravado.
 // Cada linha passa pelas mesmas regras de um gasto anotado à mão (recordExpenseIn),
 // em nome de quem importa e só com os meios de pagamento dele.
 

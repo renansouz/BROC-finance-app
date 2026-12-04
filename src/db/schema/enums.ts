@@ -1,6 +1,6 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 
-// Uso da casa: só a pessoa ou em família (casal, família, quem mora junto). S-71.
+// Uso da casa: só a pessoa ou em família (casal, família, quem mora junto).
 export const workspaceKindEnum = pgEnum("workspace_kind", [
   "individual",
   "family",

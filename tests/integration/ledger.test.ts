@@ -96,12 +96,7 @@ async function seedHouse(label: string): Promise<House> {
     last4: "1234",
   });
   await db.insert(categories).values([
-    {
-      id: h.food,
-      workspaceId: h.ws,
-      name: "Supermercado",
-      benefitAllowed: true,
-    },
+    { id: h.food, workspaceId: h.ws, name: "Supermercado" },
     { id: h.leisure, workspaceId: h.ws, name: "Lazer" },
   ]);
   return h;

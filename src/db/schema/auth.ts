@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   pgSchema,
   text,
@@ -15,14 +17,20 @@ export const authSchema = pgSchema("auth");
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
-export const authUsers = authSchema.table("user", {
-  id: pk(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  ...auditColumns(),
-});
+export const authUsers = authSchema.table(
+  "user",
+  {
+    id: pk(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    // Idioma da pessoa (não da casa): cada uma lê o app no seu.
+    locale: text("locale").notNull().default("pt-BR"),
+    ...auditColumns(),
+  },
+  (t) => [check("user_locale_check", sql`${t.locale} in ('pt-BR', 'en')`)],
+);
 
 export const authSessions = authSchema.table(
   "session",

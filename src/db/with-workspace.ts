@@ -36,7 +36,7 @@ export async function withWorkspace<T>(
   });
 }
 
-// O mesmo, em nome de uma pessoa da casa (G3-02).
+// O mesmo, em nome de uma pessoa da casa.
 export function withActor<T>(
   db: Db,
   actor: { workspaceId: string; memberId: string },

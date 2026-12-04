@@ -191,14 +191,14 @@ describe("quem usa sozinho", () => {
     const userId = newId();
     await addAuthUser(ctx.db, userId);
     const { workspaceId } = await createFirstHouse(ctx.db, userId, {
-      name: "Ana",
-      displayName: "Ana",
+      name: "Nicole",
+      displayName: "Nicole",
       kind: "individual",
     });
-    const [ana] = await withWorkspace(ctx.db, workspaceId, (tx) =>
+    const [nicole] = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listPeople(tx),
     );
-    await createPaymentMethods(ctx.db, workspaceId, ana?.memberId ?? "", {
+    await createPaymentMethods(ctx.db, workspaceId, nicole?.memberId ?? "", {
       items: [{ name: "Pix", kind: "pix", payer: "me" }],
     });
     const [pix] = await withWorkspace(ctx.db, workspaceId, (tx) =>
@@ -207,7 +207,7 @@ describe("quem usa sozinho", () => {
     const [food] = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listCategories(tx),
     );
-    const actor = { workspaceId, memberId: ana?.memberId ?? "" };
+    const actor = { workspaceId, memberId: nicole?.memberId ?? "" };
     const input = {
       amountMinor: 100,
       categoryId: food?.id,
