@@ -5,6 +5,7 @@ import { type FormState, paymentAction } from "@/app/actions";
 import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
+import { suggestClosingDay } from "@/domain/credit/installments";
 import { type PaymentKind, paymentKinds } from "@/domain/payments/kinds";
 import type { Messages } from "@/i18n";
 
@@ -16,6 +17,7 @@ type Item = {
   payer: Payer;
   closingDay: string;
   dueDay: string;
+  closingTouched: boolean;
 };
 type Props = {
   family: boolean;
@@ -58,6 +60,7 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
         payer: defaultPayer,
         closingDay: "",
         dueDay: "",
+        closingTouched: false,
       },
       ...list,
     ]);
@@ -177,9 +180,22 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
                     <input
                       id={`${base}-${it.key}-${field}`}
                       value={it[field]}
-                      onChange={(e) =>
-                        update(it.key, { [field]: e.target.value })
-                      }
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        const due =
+                          field === "dueDay" ? toDay(value) : undefined;
+                        // Ao digitar o vencimento, sugere o fechamento se ainda não
+                        // foi preenchido à mão.
+                        update(it.key, {
+                          [field]: value,
+                          ...(due && !it.closingTouched
+                            ? { closingDay: String(suggestClosingDay(due)) }
+                            : {}),
+                          ...(field === "closingDay"
+                            ? { closingTouched: value !== "" }
+                            : {}),
+                        });
+                      }}
                       inputMode="numeric"
                       maxLength={2}
                       autoComplete="off"
@@ -188,7 +204,9 @@ export function PaymentForm({ family, firstName, copy, errors }: Props) {
                     />
                   </div>
                 ))}
-                <p className="col-span-2 text-sm text-muted">{copy.daysHint}</p>
+                <p className="col-span-2 text-sm text-muted">
+                  {copy.daysHint} {copy.closingSuggested}
+                </p>
               </div>
             ) : null}
             {family ? (

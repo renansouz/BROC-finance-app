@@ -140,6 +140,8 @@ export const ptBR = {
     closingLabel: "Dia do fechamento da fatura",
     dueLabel: "Dia do vencimento da fatura",
     daysHint: "Você encontra os dois na fatura. Use um dia de 1 a 31.",
+    closingSuggested:
+      "Sugestão de fechamento: 7 dias antes do vencimento. Confira na sua fatura, os bancos mudam isso.",
     empty: "Escolha um tipo acima para adicionar.",
     submit: "Concluir",
   },
@@ -209,6 +211,22 @@ export const ptBR = {
     invalidTitle: "Convite indisponível",
     toHome: "Ir para o início",
     backToStart: "Voltar ao começo",
+  },
+  statements: {
+    metaTitle: "Faturas",
+    title: "Faturas dos cartões",
+    lead: "O que já está lançado em cada fatura que ainda vai vencer.",
+    back: "Voltar",
+    link: "Ver faturas",
+    empty:
+      "Nenhuma fatura a vencer. Lance uma compra no cartão de crédito e ela aparece aqui.",
+    emptyHint:
+      "Para o cartão aparecer aqui, informe o fechamento e o vencimento ao cadastrá-lo.",
+    due: "Vence em {date}",
+    bestDay: "Melhor dia de compra: dia {day}, logo após o fechamento.",
+    installment: "{n}/{total}",
+    dateNote:
+      "Se o vencimento cair em fim de semana ou feriado, o banco pode mudar a data. Confira no app do banco.",
   },
   inviteManage: {
     metaTitle: "Convidar | BROC.",

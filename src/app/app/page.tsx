@@ -109,6 +109,13 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         </p>
       ) : null}
 
+      <Link
+        href="/app/faturas"
+        className="mb-4 inline-flex min-h-11 items-center self-start rounded-full px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+      >
+        {m.statements.link}
+      </Link>
+
       {notice ? (
         <p
           role="status"

@@ -64,3 +64,12 @@ export function installmentSchedule(input: {
     };
   });
 }
+
+// Sugestão de fechamento a partir do vencimento: 7 dias antes, o prazo do Nubank e
+// o mais comum entre os bancos digitais. Os bancos tradicionais variam (7 a 10 dias)
+// e mudam isso sem avisar, então é só ponto de partida: vale o dia que está na fatura.
+export function suggestClosingDay(dueDay: number): number {
+  if (!dayOk(dueDay)) throw new RangeError("o vencimento deve ser de 1 a 31");
+  const closing = dueDay - 7;
+  return closing >= 1 ? closing : closing + 30;
+}

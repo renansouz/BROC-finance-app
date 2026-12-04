@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { withUser } from "@/db/with-user";
 import { withWorkspace } from "@/db/with-workspace";
+import { listStatements } from "@/domain/credit/statements";
 import { getExpense, listMonth } from "@/domain/expenses/service";
 import {
   listCategories,
@@ -72,5 +73,11 @@ export function todayIn(house: House) {
 export function expenseToEdit(house: House, id: string) {
   return withWorkspace(getDb(), house.workspaceId, (tx) =>
     getExpense(tx, house.memberId, id),
+  );
+}
+
+export function statementsFrom(house: House, fromDate: string) {
+  return withWorkspace(getDb(), house.workspaceId, (tx) =>
+    listStatements(tx, fromDate),
   );
 }

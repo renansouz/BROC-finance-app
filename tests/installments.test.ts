@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   installmentSchedule,
   splitInstallments,
+  suggestClosingDay,
 } from "@/domain/credit/installments";
 
 describe("splitInstallments: centavos das parcelas (FR-13)", () => {
@@ -158,5 +159,27 @@ describe("installmentSchedule: em qual fatura e quando vence cada parcela", () =
     expect(() =>
       installmentSchedule({ ...base, purchaseDate: "2026-12-05", amounts: [] }),
     ).toThrow(RangeError);
+  });
+});
+
+describe("suggestClosingDay: sugestão a partir do vencimento", () => {
+  // Prazo de 7 dias, o do Nubank e o mais comum entre os bancos digitais. É só uma
+  // sugestão: a pessoa corrige com o dia que está na fatura.
+  it.each([
+    [20, 13],
+    [10, 3],
+    [8, 1],
+    [7, 30],
+    [5, 28],
+    [1, 24],
+    [31, 24],
+  ])("vencimento %s sugere fechamento %s", (due, closing) => {
+    expect(suggestClosingDay(due)).toBe(closing);
+  });
+
+  it("recusa dia fora de 1 a 31", () => {
+    for (const bad of [0, 32, 1.5]) {
+      expect(() => suggestClosingDay(bad)).toThrow(RangeError);
+    }
   });
 });
