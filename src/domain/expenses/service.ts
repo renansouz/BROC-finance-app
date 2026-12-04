@@ -1,19 +1,27 @@
-import { and, desc, eq, isNull, sql, sum } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql, sum } from "drizzle-orm";
 import { validate } from "uuid";
 import { z } from "zod";
 import {
+  cardProfiles,
   categories,
   financialAccounts,
   holders,
+  installments,
   instruments,
   members,
   transactions,
   workspaces,
 } from "@/db/schema";
 import { type Db, type Tx, withWorkspace } from "@/db/with-workspace";
+import {
+  installmentSchedule,
+  MAX_INSTALLMENTS,
+  splitInstallments,
+} from "@/domain/credit/installments";
 import { checkBenefitRules } from "@/domain/ledger/rules";
 import { createTransaction, LedgerError } from "@/domain/ledger/service";
 import { competenceMonth, isValidCalendarDate } from "@/lib/dates";
+import { newId } from "@/lib/ids";
 
 // Anotar um gasto (E3). Por cima do createTransaction do ledger, que já valida
 // conta, categoria e as regras do VR: aqui entram as regras de quem anota.
@@ -30,6 +38,8 @@ const input = z.strictObject({
   belongsTo: z.union([z.literal("shared"), z.literal("me"), id]),
   purchaseDate: z.string().refine(isValidCalendarDate, "data inválida"),
   description: z.string().trim().max(140).optional(),
+  // Só no crédito. 1 = à vista.
+  installments: z.number().int().min(1).max(MAX_INSTALLMENTS).default(1),
   key: id,
 });
 
@@ -37,7 +47,9 @@ export type ExpenseErrorCode =
   | "expense_not_found"
   | "instrument_not_yours"
   | "member_not_found"
-  | "shared_needs_family";
+  | "shared_needs_family"
+  | "installments_need_credit"
+  | "card_profile_missing";
 
 export class ExpenseError extends Error {
   constructor(readonly code: ExpenseErrorCode) {
@@ -87,6 +99,11 @@ export async function recordExpense(
       description: data.description || undefined,
       idempotencyKey,
     });
+    await writeInstallments(tx, actor.workspaceId, row.id, mine, {
+      purchaseDate: data.purchaseDate,
+      amountMinor: data.amountMinor,
+      count: data.installments,
+    });
     return { id: row.id, created: true };
   });
 }
@@ -94,7 +111,11 @@ export async function recordExpense(
 // O meio precisa ser de quem anota (S-78): devolve o portador dela.
 async function myHolderFor(tx: Tx, actor: Actor, instrumentId: string) {
   const [mine] = await tx
-    .select({ holderId: holders.id, accountId: instruments.accountId })
+    .select({
+      holderId: holders.id,
+      accountId: instruments.accountId,
+      type: instruments.type,
+    })
     .from(instruments)
     .innerJoin(holders, eq(holders.id, instruments.holderId))
     .where(
@@ -107,6 +128,63 @@ async function myHolderFor(tx: Tx, actor: Actor, instrumentId: string) {
     .limit(1);
   if (!mine) throw new ExpenseError("instrument_not_yours");
   return mine;
+}
+
+// Parcelas de uma compra no crédito (FR-11): refaz o conjunto inteiro. As antigas
+// ficam guardadas como excluídas. Em 1x (à vista) só limpa. Se algo falhar, a
+// transação da compra inteira volta atrás.
+async function writeInstallments(
+  tx: Tx,
+  workspaceId: string,
+  purchaseId: string,
+  instrument: { accountId: string; type: string },
+  purchase: { purchaseDate: string; amountMinor: number; count: number },
+) {
+  await tx
+    .update(installments)
+    .set({ deletedAt: new Date() })
+    .where(
+      and(
+        eq(installments.purchaseId, purchaseId),
+        isNull(installments.deletedAt),
+      ),
+    );
+  if (purchase.count === 1) return;
+  if (instrument.type !== "credit_card")
+    throw new ExpenseError("installments_need_credit");
+  const [profile] = await tx
+    .select({
+      closingDay: cardProfiles.closingDay,
+      dueDay: cardProfiles.dueDay,
+    })
+    .from(cardProfiles)
+    .where(
+      and(
+        eq(cardProfiles.accountId, instrument.accountId),
+        isNull(cardProfiles.deletedAt),
+      ),
+    )
+    .limit(1);
+  if (!profile) throw new ExpenseError("card_profile_missing");
+  const amounts = splitInstallments(purchase.amountMinor, purchase.count);
+  const schedule = installmentSchedule({
+    purchaseDate: purchase.purchaseDate,
+    closingDay: profile.closingDay,
+    dueDay: profile.dueDay,
+    amounts,
+  });
+  await tx.insert(installments).values(
+    schedule.map((p) => ({
+      id: newId(),
+      workspaceId,
+      purchaseId,
+      number: p.number,
+      count: purchase.count,
+      amountMinor: p.amountMinor,
+      statementMonth: `${p.statementMonth}-01`,
+      dueDate: p.dueDate,
+    })),
+  );
 }
 
 // "De quem é": Nós (só na família), meu, ou outra pessoa desta casa.
@@ -202,6 +280,11 @@ export async function updateExpense(
         ownerMemberId: ownerMemberId ?? null,
       })
       .where(eq(transactions.id, id));
+    await writeInstallments(tx, actor.workspaceId, id, mine, {
+      purchaseDate: data.purchaseDate,
+      amountMinor: data.amountMinor,
+      count: data.installments,
+    });
   });
 }
 
@@ -215,6 +298,12 @@ export async function deleteExpense(db: Db, actor: Actor, id: string) {
       .where(mineToChange(actor, id))
       .returning({ id: transactions.id });
     if (done.length === 0) throw new ExpenseError("expense_not_found");
+    await tx
+      .update(installments)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(eq(installments.purchaseId, id), isNull(installments.deletedAt)),
+      );
   });
 }
 
@@ -236,6 +325,11 @@ export async function getExpense(tx: Tx, memberId: string, id: string) {
     .where(mineToChange({ workspaceId: "", memberId }, id))
     .limit(1);
   if (!row) return null;
+  const [parcelado] = await tx
+    .select({ count: installments.count })
+    .from(installments)
+    .where(and(eq(installments.purchaseId, id), isNull(installments.deletedAt)))
+    .limit(1);
   const { ownership, ownerMemberId, ...rest } = row;
   const belongsTo =
     ownership === "shared"
@@ -243,7 +337,7 @@ export async function getExpense(tx: Tx, memberId: string, id: string) {
       : ownerMemberId === memberId
         ? "me"
         : (ownerMemberId ?? "me");
-  return { ...rest, belongsTo };
+  return { ...rest, belongsTo, installments: parcelado?.count ?? 1 };
 }
 
 // Gastos de um mês (AAAA-MM), do mais novo para o mais antigo, com o total.
@@ -279,4 +373,35 @@ export async function listMonth(tx: Tx, month: string) {
     .from(transactions)
     .where(where);
   return { items, totalMinor: Number(total?.value ?? 0) };
+}
+
+// Compromissos: parcelas ainda não consumo, por vencimento, a partir de uma data.
+// Nunca entram na soma do mês (FR-07).
+export async function listInstallments(tx: Tx, fromDate: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate))
+    throw new RangeError("data inválida");
+  const rows = await tx
+    .select({
+      id: installments.id,
+      purchaseId: installments.purchaseId,
+      number: installments.number,
+      count: installments.count,
+      amountMinor: installments.amountMinor,
+      statementMonth: installments.statementMonth,
+      dueDate: installments.dueDate,
+      settledDate: installments.settledDate,
+    })
+    .from(installments)
+    .where(
+      and(isNull(installments.deletedAt), gte(installments.dueDate, fromDate)),
+    )
+    .orderBy(
+      asc(installments.dueDate),
+      asc(installments.purchaseId),
+      asc(installments.number),
+    );
+  return rows.map((r) => ({
+    ...r,
+    statementMonth: r.statementMonth.slice(0, 7),
+  }));
 }

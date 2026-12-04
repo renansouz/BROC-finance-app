@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { validate } from "uuid";
 import { z } from "zod";
 import {
+  cardProfiles,
   financialAccounts,
   holders,
   instruments,
@@ -35,12 +36,25 @@ const shape: Record<
 const input = z.strictObject({
   items: z
     .array(
-      z.strictObject({
-        name: z.string().trim().min(1).max(40),
-        kind: z.enum(paymentKinds),
-        // Quem paga a conta: só a pessoa, ou dividido (dinheiro dos dois). S-78.
-        payer: z.enum(["me", "shared"]),
-      }),
+      z
+        .strictObject({
+          name: z.string().trim().min(1).max(40),
+          kind: z.enum(paymentKinds),
+          // Quem paga a conta: só a pessoa, ou dividido (dinheiro dos dois). S-78.
+          payer: z.enum(["me", "shared"]),
+          // Só no crédito, e os dois juntos: serve para saber em qual fatura cai cada
+          // compra parcelada (FR-08).
+          closingDay: z.number().int().min(1).max(31).optional(),
+          dueDay: z.number().int().min(1).max(31).optional(),
+        })
+        .refine(
+          (i) =>
+            (i.closingDay === undefined && i.dueDay === undefined) ||
+            (i.kind === "credit" &&
+              i.closingDay !== undefined &&
+              i.dueDay !== undefined),
+          "fechamento e vencimento só no crédito, os dois juntos",
+        ),
     )
     .min(1)
     .max(12),
@@ -105,6 +119,15 @@ export async function createPaymentMethods(
         name: item.name,
         type: s.instrument,
       });
+      if (item.closingDay !== undefined && item.dueDay !== undefined) {
+        await tx.insert(cardProfiles).values({
+          id: newId(),
+          workspaceId,
+          accountId,
+          closingDay: item.closingDay,
+          dueDay: item.dueDay,
+        });
+      }
       created.push(instrumentId);
     }
     return created;

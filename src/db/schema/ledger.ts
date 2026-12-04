@@ -5,6 +5,7 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   pgTable,
   text,
   unique,
@@ -194,6 +195,47 @@ export const transfers = pgTable(
     check(
       "transfers_accounts_check",
       sql`${t.fromAccountId} <> ${t.toAccountId}`,
+    ),
+  ],
+);
+
+// Parcela de uma compra no crédito (FR-11): compromisso futuro, nunca consumo. O
+// consumo é a compra inteira, no mês dela. A parcela diz em qual fatura cai e quando
+// vence. Excluir ou editar a compra refaz as parcelas (as antigas ficam guardadas).
+export const installments = pgTable(
+  "installments",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    purchaseId: uuid("purchase_id").notNull(),
+    number: integer("number").notNull(),
+    count: integer("count").notNull(),
+    amountMinor: money("amount_minor"),
+    statementMonth: date("statement_month", { mode: "string" }).notNull(),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    settledDate: date("settled_date", { mode: "string" }),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("installments_workspace_id_key").on(t.workspaceId, t.id),
+    uniqueIndex("installments_purchase_number_idx")
+      .on(t.workspaceId, t.purchaseId, t.number)
+      .where(sql`${t.deletedAt} is null`),
+    index("installments_due_idx").on(t.workspaceId, t.dueDate),
+    foreignKey({
+      name: "installments_purchase_fk",
+      columns: [t.workspaceId, t.purchaseId],
+      foreignColumns: [transactions.workspaceId, transactions.id],
+    }),
+    check("installments_amount_check", sql`${t.amountMinor} > 0`),
+    check(
+      "installments_number_check",
+      sql`${t.number} between 1 and ${t.count} and ${t.count} between 2 and 60`,
+    ),
+    check(
+      "installments_statement_check",
+      sql`extract(day from ${t.statementMonth}) = 1`,
     ),
   ],
 );
