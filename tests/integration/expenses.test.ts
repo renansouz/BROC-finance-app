@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withWorkspace } from "@/db/with-workspace";
-import { listMonth, recordExpense } from "@/domain/expenses/service";
+import {
+  deleteExpense,
+  getExpense,
+  listMonth,
+  recordExpense,
+  updateExpense,
+} from "@/domain/expenses/service";
 import {
   addPeople,
   createFirstHouse,
@@ -215,5 +221,123 @@ describe("quem usa sozinho", () => {
       recordExpense(ctx.db, actor, { ...input, belongsTo: "shared" }),
     ).rejects.toThrow("shared_needs_family");
     await recordExpense(ctx.db, actor, { ...input, belongsTo: "me" });
+  });
+});
+
+describe("editar e excluir gasto (F2-29)", () => {
+  const edit = (
+    f: Awaited<ReturnType<typeof family>>,
+    over: Record<string, unknown> = {},
+  ) => {
+    const { key: _key, ...rest } = base(f);
+    return { ...rest, ...over };
+  };
+
+  it("edita valor, categoria, de quem é e a data (o mês acompanha)", async () => {
+    const f = await family();
+    const { id } = await recordExpense(ctx.db, f.actor, base(f));
+    await updateExpense(
+      ctx.db,
+      f.actor,
+      id,
+      edit(f, {
+        amountMinor: 7990,
+        categoryId: f.cat("leisure"),
+        belongsTo: f.nicole.memberId,
+        purchaseDate: "2026-11-28",
+        description: "Cinema",
+      }),
+    );
+    const dez = await f.read((tx) => listMonth(tx, "2026-12"));
+    const nov = await f.read((tx) => listMonth(tx, "2026-11"));
+    expect(dez.items).toHaveLength(0);
+    expect(nov.items[0]).toMatchObject({
+      amountMinor: 7990,
+      categoryKey: "leisure",
+      ownerName: "Nicole",
+      description: "Cinema",
+      purchaseDate: "2026-11-28",
+    });
+  });
+
+  it("getExpense devolve o gasto para preencher o formulário, só para quem anotou", async () => {
+    const f = await family();
+    const { id } = await recordExpense(ctx.db, f.actor, {
+      ...base(f),
+      belongsTo: f.nicole.memberId,
+    });
+    const got = await f.read((tx) => getExpense(tx, f.actor.memberId, id));
+    expect(got).toMatchObject({
+      id,
+      amountMinor: 5000,
+      belongsTo: f.nicole.memberId,
+    });
+    const other = await f.read((tx) => getExpense(tx, f.nicole.memberId, id));
+    expect(other).toBeNull();
+  });
+
+  it("só quem anotou pode editar ou excluir", async () => {
+    const f = await family();
+    const { id } = await recordExpense(ctx.db, f.actor, base(f));
+    const nicole = { workspaceId: f.workspaceId, memberId: f.nicole.memberId };
+    await expect(updateExpense(ctx.db, nicole, id, edit(f))).rejects.toThrow(
+      "expense_not_found",
+    );
+    await expect(deleteExpense(ctx.db, nicole, id)).rejects.toThrow(
+      "expense_not_found",
+    );
+  });
+
+  it("outra casa não acha o gasto", async () => {
+    const a = await family();
+    const b = await family();
+    const { id } = await recordExpense(ctx.db, a.actor, base(a));
+    await expect(deleteExpense(ctx.db, b.actor, id)).rejects.toThrow(
+      "expense_not_found",
+    );
+  });
+
+  it("as regras valem na edição: meio de outra pessoa e VR fora de alimentação", async () => {
+    const f = await family();
+    const { id } = await recordExpense(ctx.db, f.actor, base(f));
+    await expect(
+      updateExpense(
+        ctx.db,
+        f.actor,
+        id,
+        edit(f, { instrumentId: f.method("Pix Nicole") }),
+      ),
+    ).rejects.toThrow("instrument_not_yours");
+    await expect(
+      updateExpense(
+        ctx.db,
+        f.actor,
+        id,
+        edit(f, {
+          instrumentId: f.method("VR Renan"),
+          categoryId: f.cat("leisure"),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(LedgerError);
+  });
+
+  it("excluir tira da lista e do total, sem apagar o registro (exclusão lógica)", async () => {
+    const f = await family();
+    const a = await recordExpense(ctx.db, f.actor, base(f));
+    await recordExpense(ctx.db, f.actor, { ...base(f), amountMinor: 100 });
+    await deleteExpense(ctx.db, f.actor, a.id);
+    const month = await f.read((tx) => listMonth(tx, "2026-12"));
+    expect(month.totalMinor).toBe(100);
+    expect(month.items).toHaveLength(1);
+    await expect(deleteExpense(ctx.db, f.actor, a.id)).rejects.toThrow(
+      "expense_not_found",
+    );
+  });
+
+  it("a lista diz quais gastos a pessoa pode editar", async () => {
+    const f = await family();
+    await recordExpense(ctx.db, f.actor, base(f));
+    const [item] = (await f.read((tx) => listMonth(tx, "2026-12"))).items;
+    expect(item?.registeredByMemberId).toBe(f.actor.memberId);
   });
 });
