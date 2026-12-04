@@ -55,9 +55,11 @@ import {
   parseBill,
   parseBillPayment,
   parseExpense,
+  parseForgotPassword,
   parsePayment,
   parsePeople,
   parseProfile,
+  parseResetPassword,
   parseSignIn,
   parseSignUp,
   parseStart,
@@ -741,4 +743,54 @@ export async function signInGoogleAction(form: FormData) {
     redirect("/entrar");
   }
   redirect(url ?? "/entrar");
+}
+
+export type ForgotState = FormState & { sent?: boolean };
+
+// Esqueci a senha. A resposta é sempre a mesma, exista a conta ou não: ninguém
+// descobre quais e-mails têm conta. Só o limite de pedidos aparece como erro.
+export async function forgotPasswordAction(
+  _: ForgotState,
+  form: FormData,
+): Promise<ForgotState> {
+  const parsed = parseForgotPassword(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    const h = await headers();
+    await getAuth().api.requestPasswordReset({
+      body: { email: parsed.data.email, redirectTo: "/redefinir-senha" },
+      headers: h,
+    });
+  } catch (err) {
+    if (err instanceof APIError && err.statusCode === 429)
+      return {
+        formError: "auth.tooMany",
+        values: { email: parsed.data.email },
+      };
+    logUnexpected("esqueci-senha", err);
+  }
+  return { sent: true };
+}
+
+// Nova senha com o link do e-mail. O token vem do formulário (veio da URL); a senha
+// só trafega no POST e nunca volta para a tela.
+export async function resetPasswordAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const parsed = parseResetPassword(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await getAuth().api.resetPassword({
+      body: { newPassword: parsed.data.password, token: parsed.data.token },
+    });
+  } catch (err) {
+    if (err instanceof APIError && err.statusCode < 500)
+      return { fieldErrors: { token: "reset.invalid" } };
+    logUnexpected("redefinir-senha", err);
+    return { formError: "system" };
+  }
+  redirect("/entrar?senha=1");
 }

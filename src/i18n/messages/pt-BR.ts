@@ -66,6 +66,7 @@ export const ptBR = {
     "invite.invalid":
       "Este convite expirou ou já foi usado. Peça um novo link para quem convidou.",
     "invite.alreadyMember": "Esta conta já faz parte dessa família.",
+    "reset.invalid": "Este link não vale mais. Peça um novo.",
     "auth.invalid": "E-mail ou senha não conferem.",
     "auth.tooMany":
       "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
@@ -82,7 +83,28 @@ export const ptBR = {
     google: "Continuar com Google",
     or: "ou",
   },
+  forgot: {
+    metaTitle: "Esqueci a senha | BROC.",
+    title: "Esqueci a senha",
+    lead: "Digite o e-mail da sua conta. Se ele existir, enviamos um link para escolher uma nova senha.",
+    email: "E-mail",
+    submit: "Enviar link",
+    sent: "Pronto. Se esse e-mail tem conta no BROC, o link chega em alguns minutos. Olhe também o spam.",
+    back: "Voltar para entrar",
+  },
+  reset: {
+    metaTitle: "Nova senha | BROC.",
+    title: "Escolha a nova senha",
+    password: "Nova senha",
+    submit: "Salvar nova senha",
+    invalidTitle: "Este link não vale mais",
+    invalidLead:
+      "Ele pode ter vencido (vale 1 hora) ou já ter sido usado. Peça um novo.",
+    requestNew: "Pedir novo link",
+  },
   signIn: {
+    forgot: "Esqueci minha senha",
+    resetDone: "Senha trocada. Entre com a nova.",
     metaTitle: "Entrar | BROC.",
     title: "Que bom te ver.",
     email: "E-mail",

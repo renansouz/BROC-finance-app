@@ -47,6 +47,19 @@ const signInSchema = z.object({
   password: z.string().min(1, code("password.required")),
 });
 
+const forgotSchema = z.object({ email });
+
+const resetSchema = z.object({
+  token: z
+    .string()
+    .min(10, code("reset.invalid"))
+    .max(200, code("reset.invalid")),
+  password: z
+    .string()
+    .min(10, code("password.tooShort"))
+    .max(128, code("password.tooLong")),
+});
+
 const startSchema = z.discriminatedUnion(
   "kind",
   [
@@ -88,6 +101,13 @@ export const parseSignUp = (f: FormData) =>
 
 export const parseSignIn = (f: FormData) =>
   run(signInSchema, f, ["email", "password"], ["email"]);
+
+export const parseForgotPassword = (f: FormData) =>
+  run(forgotSchema, f, ["email"], ["email"]);
+
+// A senha nunca volta para o formulário; o token tampouco.
+export const parseResetPassword = (f: FormData) =>
+  run(resetSchema, f, ["token", "password"], []);
 
 export const parseStart = (f: FormData) =>
   run(startSchema, f, ["kind", "name"], ["kind", "name"]);

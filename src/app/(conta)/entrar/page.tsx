@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ForgotLink } from "@/components/forgot-link";
 import { GoogleButton } from "@/components/google-button";
 import { Mascot } from "@/components/mascot";
+import { ResetNotice } from "@/components/reset-notice";
 import { getMessages } from "@/i18n";
 import { SignInForm } from "./form";
 
@@ -26,7 +28,11 @@ export default function EntrarPage() {
       <Suspense fallback={null}>
         <GoogleButton />
       </Suspense>
+      <ResetNotice text={m.signIn.resetDone} />
       <SignInForm copy={m.signIn} common={m.common} errors={m.errors} />
+      <Suspense fallback={null}>
+        <ForgotLink />
+      </Suspense>
     </>
   );
 }
