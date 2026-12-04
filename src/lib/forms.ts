@@ -1,4 +1,6 @@
+import { validate } from "uuid";
 import { z } from "zod";
+import { paymentKinds } from "@/domain/payments/kinds";
 import type { ErrorCode } from "@/i18n";
 
 // Validação dos formulários. Devolve códigos de erro, não texto: a tela traduz com
@@ -101,4 +103,63 @@ export function safeNext(value: string | null | undefined): string {
     return "/app";
   }
   return value;
+}
+
+// Nomes das pessoas da família: vários campos "names" no mesmo formulário.
+export function parsePeople(
+  form: FormData,
+): FormResult<{ names: string[] }, "names"> {
+  const names = form
+    .getAll("names")
+    .map((v) => (typeof v === "string" ? v.trim() : ""))
+    .filter((v) => v.length > 0);
+  const fail = (code: ErrorCode) => ({
+    ok: false as const,
+    fieldErrors: { names: code },
+    values: { names: names.join("\n") },
+  });
+  if (names.length === 0) return fail("people.required");
+  if (names.length > 8) return fail("people.tooMany");
+  if (names.some((n) => n.length > 60)) return fail("people.tooLong");
+  return { ok: true, data: { names } };
+}
+
+const paymentItems = z
+  .array(
+    z.strictObject({
+      name: z.string().trim().min(1).max(40),
+      kind: z.enum(paymentKinds),
+      payerMemberId: z.string().refine((v) => validate(v)),
+    }),
+  )
+  .max(12);
+
+export type PaymentItem = z.infer<typeof paymentItems>[number];
+
+// Meios de pagamento chegam como JSON num campo escondido (lista montada na tela).
+export function parsePayment(
+  form: FormData,
+): FormResult<{ items: PaymentItem[] }, "items"> {
+  const raw = text(form, "items");
+  let json: unknown;
+  try {
+    json = JSON.parse(raw || "[]");
+  } catch {
+    json = null;
+  }
+  const parsed = paymentItems.safeParse(json);
+  if (!parsed.success)
+    return {
+      ok: false,
+      fieldErrors: { items: "payment.invalid" },
+      values: { items: raw },
+    };
+  if (parsed.data.length === 0) {
+    return {
+      ok: false,
+      fieldErrors: { items: "payment.required" },
+      values: { items: raw },
+    };
+  }
+  return { ok: true, data: { items: parsed.data } };
 }

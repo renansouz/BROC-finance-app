@@ -2,7 +2,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { withUser } from "@/db/with-user";
-import { listMyHouses } from "@/domain/households/service";
+import { withWorkspace } from "@/db/with-workspace";
+import {
+  listMyHouses,
+  listPeople,
+  onboardingStep,
+} from "@/domain/households/service";
 import { getAuth } from "@/lib/auth-server";
 
 export type CurrentUser = { id: string; name: string };
@@ -28,4 +33,12 @@ export function housesOf(userId: string) {
 
 export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] ?? name;
+}
+
+export function currentStep(userId: string) {
+  return onboardingStep(getDb(), userId);
+}
+
+export function peopleOf(workspaceId: string) {
+  return withWorkspace(getDb(), workspaceId, (tx) => listPeople(tx));
 }

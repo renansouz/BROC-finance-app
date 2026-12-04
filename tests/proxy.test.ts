@@ -23,6 +23,6 @@ describe("proxy (checagem otimista; a página confere a sessão de verdade)", ()
   });
 
   it("só vigia o app e o começo", () => {
-    expect(config.matcher).toEqual(["/app/:path*", "/comecar"]);
+    expect(config.matcher).toEqual(["/app/:path*", "/comecar/:path*"]);
   });
 });

@@ -4,10 +4,23 @@ import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { createFirstHouse } from "@/domain/households/service";
+import {
+  addPeople,
+  createFirstHouse,
+  onboardingStep,
+} from "@/domain/households/service";
+import { createPaymentMethods } from "@/domain/payments/service";
 import type { ErrorCode } from "@/i18n";
 import { getAuth } from "@/lib/auth-server";
-import { parseSignIn, parseSignUp, parseStart, safeNext } from "@/lib/forms";
+import {
+  parsePayment,
+  parsePeople,
+  parseSignIn,
+  parseSignUp,
+  parseStart,
+  safeNext,
+} from "@/lib/forms";
+import { stepPath } from "@/lib/onboarding";
 
 // Ações devolvem códigos de erro; a tela traduz (S-70).
 export type FormState = {
@@ -101,6 +114,58 @@ export async function startAction(
   } catch (err) {
     logUnexpected("comecar", err);
     return { formError: "system", values: { kind: parsed.data.kind, name } };
+  }
+  redirect(
+    parsed.data.kind === "family" ? "/comecar/pessoas" : "/comecar/pagamento",
+  );
+}
+
+// A casa vem sempre da sessão, nunca do formulário: ninguém grava na casa de outro.
+async function sessionHouse(expected: "people" | "payment") {
+  const h = await headers();
+  const session = await getAuth().api.getSession({ headers: h });
+  if (!session) redirect("/entrar");
+  const current = await onboardingStep(getDb(), session.user.id);
+  if (current.step !== expected) redirect(stepPath(current.step));
+  return current.house;
+}
+
+export async function peopleAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("people");
+  const parsed = parsePeople(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await addPeople(getDb(), house.workspaceId, parsed.data);
+  } catch (err) {
+    logUnexpected("pessoas", err);
+    return {
+      formError: "system",
+      values: { names: parsed.data.names.join("\n") },
+    };
+  }
+  redirect("/comecar/pagamento");
+}
+
+export async function paymentAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("payment");
+  const parsed = parsePayment(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await createPaymentMethods(getDb(), house.workspaceId, parsed.data);
+  } catch (err) {
+    logUnexpected("pagamento", err);
+    return {
+      formError: "system",
+      values: { items: JSON.stringify(parsed.data.items) },
+    };
   }
   redirect("/app");
 }

@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Mascot } from "@/components/mascot";
 import { getMessages } from "@/i18n";
-import { firstName, housesOf, requireUser } from "@/lib/session";
+import { stepPath } from "@/lib/onboarding";
+import { currentStep, firstName, requireUser } from "@/lib/session";
 import { StartForm } from "./form";
 
 export const metadata: Metadata = { title: getMessages().start.metaTitle };
@@ -28,8 +29,8 @@ export default function ComecarPage() {
 // Quem já começou não começa de novo: vai direto para o app.
 async function Gate() {
   const user = await requireUser();
-  const houses = await housesOf(user.id);
-  if (houses.length > 0) redirect("/app");
+  const { step } = await currentStep(user.id);
+  if (step !== "kind") redirect(stepPath(step));
   const m = getMessages();
   return (
     <StartForm

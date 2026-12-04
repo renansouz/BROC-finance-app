@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ptBR } from "@/i18n/messages/pt-BR";
-import { parseSignIn, parseSignUp, parseStart, safeNext } from "@/lib/forms";
+import {
+  parsePayment,
+  parsePeople,
+  parseSignIn,
+  parseSignUp,
+  parseStart,
+  safeNext,
+} from "@/lib/forms";
+import { stepPath } from "@/lib/onboarding";
 
 const form = (data: Record<string, string>) => {
   const f = new FormData();
@@ -140,5 +148,86 @@ describe("safeNext (evita redirecionar para fora do app)", () => {
     ["javascript:alert(1)"],
   ])("recusa %s e volta para /app", (input) => {
     expect(safeNext(input)).toBe("/app");
+  });
+});
+
+describe("parsePeople", () => {
+  const multi = (names: string[]) => {
+    const f = new FormData();
+    for (const n of names) f.append("names", n);
+    return f;
+  };
+  it("apara e ignora campos vazios", () => {
+    expect(parsePeople(multi([" Nicole ", "", "Mãe"]))).toEqual({
+      ok: true,
+      data: { names: ["Nicole", "Mãe"] },
+    });
+  });
+  it("pede pelo menos um nome", () => {
+    const r = parsePeople(multi(["", " "]));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.fieldErrors.names).toBe("people.required");
+  });
+  it("no máximo 8 e cada nome até 60", () => {
+    const muitos = parsePeople(
+      multi(Array.from({ length: 9 }, (_, i) => `P${i}`)),
+    );
+    const longo = parsePeople(multi(["a".repeat(61)]));
+    expect(muitos.ok || longo.ok).toBe(false);
+    if (muitos.ok || longo.ok) return;
+    expect(muitos.fieldErrors.names).toBe("people.tooMany");
+    expect(longo.fieldErrors.names).toBe("people.tooLong");
+  });
+});
+
+describe("parsePayment", () => {
+  const id = "0193a3a0-0000-7000-8000-000000000001";
+  const withItems = (v: string) => form({ items: v });
+  it("aceita a lista e apara os nomes", () => {
+    const r = parsePayment(
+      withItems(
+        JSON.stringify([{ name: " Pix ", kind: "pix", payerMemberId: id }]),
+      ),
+    );
+    expect(r).toEqual({
+      ok: true,
+      data: { items: [{ name: "Pix", kind: "pix", payerMemberId: id }] },
+    });
+  });
+  it.each([
+    ["lista vazia", "[]", "payment.required"],
+    ["JSON quebrado", "{", "payment.invalid"],
+    [
+      "tipo desconhecido",
+      JSON.stringify([{ name: "X", kind: "bitcoin", payerMemberId: id }]),
+      "payment.invalid",
+    ],
+    [
+      "nome vazio",
+      JSON.stringify([{ name: " ", kind: "pix", payerMemberId: id }]),
+      "payment.invalid",
+    ],
+    [
+      "id que não é UUID",
+      JSON.stringify([{ name: "Pix", kind: "pix", payerMemberId: "1" }]),
+      "payment.invalid",
+    ],
+  ])("%s", (_, raw, code) => {
+    const r = parsePayment(withItems(raw));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.fieldErrors.items).toBe(code);
+  });
+});
+
+describe("stepPath", () => {
+  it.each([
+    ["kind", "/comecar"],
+    ["people", "/comecar/pessoas"],
+    ["payment", "/comecar/pagamento"],
+    ["done", "/app"],
+  ] as const)("%s -> %s", (step, path) => {
+    expect(stepPath(step)).toBe(path);
   });
 });

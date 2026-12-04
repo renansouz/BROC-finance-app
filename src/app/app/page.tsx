@@ -6,7 +6,8 @@ import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
 import { fill, getMessages } from "@/i18n";
-import { firstName, housesOf, requireUser } from "@/lib/session";
+import { stepPath } from "@/lib/onboarding";
+import { currentStep, firstName, requireUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: getMessages().app.metaTitle,
@@ -51,8 +52,9 @@ export default function AppHome() {
 async function Home() {
   const m = getMessages();
   const user = await requireUser();
-  const [house] = await housesOf(user.id);
-  if (!house) redirect("/comecar");
+  const current = await currentStep(user.id);
+  if (current.step !== "done") redirect(stepPath(current.step));
+  const { house } = current;
   const family = house.kind === "family";
   return (
     <>
