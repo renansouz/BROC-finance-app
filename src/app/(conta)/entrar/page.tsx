@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { GoogleButton } from "@/components/google-button";
 import { Mascot } from "@/components/mascot";
 import { getMessages } from "@/i18n";
 import { SignInForm } from "./form";
@@ -21,6 +23,9 @@ export default function EntrarPage() {
           {m.signIn.title}
         </h1>
       </header>
+      <Suspense fallback={null}>
+        <GoogleButton />
+      </Suspense>
       <SignInForm copy={m.signIn} common={m.common} errors={m.errors} />
     </>
   );

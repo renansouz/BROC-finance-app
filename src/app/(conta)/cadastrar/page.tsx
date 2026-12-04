@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { GoogleButton } from "@/components/google-button";
 import { Mascot } from "@/components/mascot";
 import { getMessages } from "@/i18n";
 import { SignUpForm } from "./form";
@@ -26,6 +28,9 @@ export default function CadastrarPage() {
           </p>
         </div>
       </header>
+      <Suspense fallback={null}>
+        <GoogleButton />
+      </Suspense>
       <SignUpForm copy={m.signUp} common={m.common} errors={m.errors} />
     </>
   );

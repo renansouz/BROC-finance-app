@@ -11,3 +11,8 @@ export function getAuth() {
   cached ??= createAuth(getDb(), parseAuthEnv(process.env), [nextCookies()]);
   return cached;
 }
+
+// O botão do Google só aparece quando as chaves existem no ambiente (G1-01).
+export function googleEnabled() {
+  return parseAuthEnv(process.env).google !== undefined;
+}

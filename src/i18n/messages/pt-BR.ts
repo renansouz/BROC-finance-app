@@ -78,6 +78,10 @@ export const ptBR = {
     signUp: "Criar conta",
     signIn: "Já tenho conta",
   },
+  social: {
+    google: "Continuar com Google",
+    or: "ou",
+  },
   signIn: {
     metaTitle: "Entrar | BROC.",
     title: "Que bom te ver.",

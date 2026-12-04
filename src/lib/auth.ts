@@ -15,7 +15,12 @@ type AuthDb = Parameters<typeof drizzleAdapter>[0];
 // Senha com no mínimo 10 caracteres: são contas financeiras (S-54, PROPOSED).
 export function createAuth(
   db: AuthDb,
-  config: { secret: string; baseURL: string; quiet?: boolean },
+  config: {
+    secret: string;
+    baseURL: string;
+    quiet?: boolean;
+    google?: { clientId: string; clientSecret: string };
+  },
   plugins: BetterAuthPlugin[] = [],
 ) {
   return betterAuth({
@@ -36,6 +41,9 @@ export function createAuth(
       minPasswordLength: 10,
       maxPasswordLength: 128,
     },
+    // Login com Google (G1-01): só existe quando as duas chaves estão no ambiente.
+    // Pede apenas o básico (e-mail e nome); nenhum acesso a dados do Google.
+    ...(config.google ? { socialProviders: { google: config.google } } : {}),
     // LGPD: nada sai para a Better Auth. Já é o padrão; fica explícito.
     // Nos testes de erro esperado (senha errada etc.), só erros de verdade aparecem.
     logger: { level: config.quiet ? "error" : "warn" },

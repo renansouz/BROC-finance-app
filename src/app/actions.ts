@@ -719,3 +719,26 @@ export async function revokeInviteAction(form: FormData) {
   }
   redirect("/app/convidar?cancelado=1");
 }
+
+// Entrar ou criar conta com o Google. A Better Auth guarda o estado da conversa num
+// cookie e devolve o endereço do Google; voltando, o login termina em /api/auth.
+export async function signInGoogleAction(form: FormData) {
+  const next = safeNext(form.get("next")?.toString());
+  let url: string | undefined;
+  try {
+    const h = await headers();
+    const res = await getAuth().api.signInSocial({
+      body: {
+        provider: "google",
+        callbackURL: next,
+        errorCallbackURL: "/entrar",
+      },
+      headers: h,
+    });
+    url = res.url;
+  } catch (err) {
+    logUnexpected("google", err);
+    redirect("/entrar");
+  }
+  redirect(url ?? "/entrar");
+}
