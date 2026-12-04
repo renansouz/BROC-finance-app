@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/wordmark";
+import { getMessages } from "@/i18n";
 
 // Telas de conta, pensadas primeiro para o celular: uma coluna, respeita o
 // entalhe e a barra do iPhone (safe-area), largura máxima de celular no desktop.
@@ -10,7 +11,7 @@ export default function ContaLayout({ children }: LayoutProps<"/">) {
         <Link
           href="/"
           className="self-start rounded-md focus-visible:outline-3 focus-visible:outline-brand-leaf"
-          aria-label="BROC, página inicial"
+          aria-label={getMessages().common.homeLink}
         >
           <Wordmark className="text-2xl text-ink" />
         </Link>

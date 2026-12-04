@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseHouse, parseSignIn, parseSignUp, safeNext } from "@/lib/forms";
+import { ptBR } from "@/i18n/messages/pt-BR";
+import { parseSignIn, parseSignUp, parseStart, safeNext } from "@/lib/forms";
 
 const form = (data: Record<string, string>) => {
   const f = new FormData();
@@ -33,9 +34,9 @@ describe("parseSignUp", () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.fieldErrors).toEqual({
-      name: "Diga como quer ser chamado.",
-      email: "Escreva um e-mail válido.",
-      password: "A senha precisa ter pelo menos 10 caracteres.",
+      name: "name.required",
+      email: "email.invalid",
+      password: "password.tooShort",
     });
     expect(r.values).toEqual({ name: " ", email: "sem-arroba" });
   });
@@ -53,9 +54,7 @@ describe("parseSignUp", () => {
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.fieldErrors.password).toBe(
-      "A senha pode ter no máximo 128 caracteres.",
-    );
+    expect(r.fieldErrors.password).toBe("password.tooLong");
   });
 
   it("trata campo ausente como vazio", () => {
@@ -76,25 +75,49 @@ describe("parseSignIn", () => {
     const r = parseSignIn(form({ email: "a@b.co", password: "" }));
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.fieldErrors).toEqual({ password: "Digite a sua senha." });
+    expect(r.fieldErrors).toEqual({ password: "password.required" });
   });
 });
 
-describe("parseHouse", () => {
-  it("apara o nome", () => {
-    expect(parseHouse(form({ name: "  Nossa casa " }))).toEqual({
+describe("parseStart (sozinho ou em família)", () => {
+  it("sozinho não pede nome", () => {
+    expect(parseStart(form({ kind: "individual", name: "" }))).toEqual({
       ok: true,
-      data: { name: "Nossa casa" },
+      data: { kind: "individual" },
     });
   });
 
-  it("recusa vazio e acima de 80", () => {
-    const vazio = parseHouse(form({ name: "  " }));
-    const longo = parseHouse(form({ name: "a".repeat(81) }));
+  it("família apara o nome", () => {
+    expect(
+      parseStart(form({ kind: "family", name: "  Família Silva " })),
+    ).toEqual({
+      ok: true,
+      data: { kind: "family", name: "Família Silva" },
+    });
+  });
+
+  it("família sem nome ou com nome longo", () => {
+    const vazio = parseStart(form({ kind: "family", name: " " }));
+    const longo = parseStart(form({ kind: "family", name: "a".repeat(81) }));
     expect(vazio.ok || longo.ok).toBe(false);
     if (vazio.ok || longo.ok) return;
-    expect(vazio.fieldErrors.name).toBe("Dê um nome para a casa.");
-    expect(longo.fieldErrors.name).toBe("Use até 80 caracteres.");
+    expect(vazio.fieldErrors.name).toBe("family.required");
+    expect(longo.fieldErrors.name).toBe("family.tooLong");
+  });
+
+  it("sem escolha, pede para escolher", () => {
+    const r = parseStart(form({ kind: "" }));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.fieldErrors.kind).toBe("kind.required");
+  });
+});
+
+describe("catálogo pt-BR", () => {
+  it("todo código de erro tem texto", () => {
+    for (const [k, v] of Object.entries(ptBR.errors)) {
+      expect(v.trim().length, k).toBeGreaterThan(0);
+    }
   });
 });
 

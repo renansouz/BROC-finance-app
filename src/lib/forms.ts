@@ -1,13 +1,14 @@
 import { z } from "zod";
+import type { ErrorCode } from "@/i18n";
 
-// Validação dos formulários de entrada. Roda no servidor (server actions) e as
-// mensagens já saem em português para a tela. A senha nunca volta para o formulário.
+// Validação dos formulários. Devolve códigos de erro, não texto: a tela traduz com
+// o catálogo do idioma da pessoa (S-70). A senha nunca volta para o formulário.
 
 export type FormResult<T, F extends string> =
   | { ok: true; data: T }
   | {
       ok: false;
-      fieldErrors: Partial<Record<F, string>>;
+      fieldErrors: Partial<Record<F, ErrorCode>>;
       values: Partial<Record<F, string>>;
     };
 
@@ -16,41 +17,49 @@ const text = (f: FormData, key: string) => {
   return typeof v === "string" ? v : "";
 };
 
+const code = (c: ErrorCode) => ({ error: c });
+
 const email = z
   .string()
   .trim()
   .toLowerCase()
-  .pipe(z.email({ error: "Escreva um e-mail válido." }));
-
-const newPassword = z
-  .string()
-  .min(10, { error: "A senha precisa ter pelo menos 10 caracteres." })
-  .max(128, { error: "A senha pode ter no máximo 128 caracteres." });
+  .pipe(z.email(code("email.invalid")));
 
 const signUpSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, { error: "Diga como quer ser chamado." })
-    .max(60, { error: "Use até 60 caracteres." }),
+    .min(1, code("name.required"))
+    .max(60, code("name.tooLong")),
   email,
-  password: newPassword,
+  password: z
+    .string()
+    .min(10, code("password.tooShort"))
+    .max(128, code("password.tooLong")),
 });
 
 const signInSchema = z.object({
   email,
-  password: z.string().min(1, { error: "Digite a sua senha." }),
+  password: z.string().min(1, code("password.required")),
 });
 
-const houseSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: "Dê um nome para a casa." })
-    .max(80, { error: "Use até 80 caracteres." }),
-});
+const startSchema = z.discriminatedUnion(
+  "kind",
+  [
+    z.object({ kind: z.literal("individual") }),
+    z.object({
+      kind: z.literal("family"),
+      name: z
+        .string()
+        .trim()
+        .min(1, code("family.required"))
+        .max(80, code("family.tooLong")),
+    }),
+  ],
+  code("kind.required"),
+);
 
-function run<S extends z.ZodObject, F extends string & keyof z.infer<S>>(
+function run<S extends z.ZodType, F extends string>(
   schema: S,
   form: FormData,
   fields: readonly F[],
@@ -59,10 +68,10 @@ function run<S extends z.ZodObject, F extends string & keyof z.infer<S>>(
   const raw = Object.fromEntries(fields.map((k) => [k, text(form, k)]));
   const parsed = schema.safeParse(raw);
   if (parsed.success) return { ok: true, data: parsed.data };
-  const fieldErrors: Partial<Record<F, string>> = {};
+  const fieldErrors: Partial<Record<F, ErrorCode>> = {};
   for (const issue of parsed.error.issues) {
-    const key = issue.path[0] as F;
-    fieldErrors[key] ??= issue.message;
+    const key = (issue.path[0] ?? fields[0]) as F;
+    fieldErrors[key] ??= issue.message as ErrorCode;
   }
   const values = Object.fromEntries(keep.map((k) => [k, raw[k]])) as Partial<
     Record<F, string>
@@ -76,8 +85,8 @@ export const parseSignUp = (f: FormData) =>
 export const parseSignIn = (f: FormData) =>
   run(signInSchema, f, ["email", "password"], ["email"]);
 
-export const parseHouse = (f: FormData) =>
-  run(houseSchema, f, ["name"], ["name"]);
+export const parseStart = (f: FormData) =>
+  run(startSchema, f, ["kind", "name"], ["kind", "name"]);
 
 // Para onde voltar depois de entrar. Só caminhos do próprio app: nada de outro
 // site (//golpe.com, https://...) nem de telas fora de /app.

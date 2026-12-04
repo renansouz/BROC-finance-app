@@ -7,6 +7,8 @@ type Props = {
   name: string;
   label: string;
   autoComplete: "current-password" | "new-password";
+  showLabel: string;
+  hideLabel: string;
   hint?: string;
   error?: string;
 };
@@ -16,6 +18,8 @@ export function PasswordField({
   name,
   label,
   autoComplete,
+  showLabel,
+  hideLabel,
   hint,
   error,
 }: Props) {
@@ -40,7 +44,7 @@ export function PasswordField({
           aria-controls={name}
           className="min-h-10 rounded-full px-3 text-sm font-semibold text-primary focus-visible:outline-3 focus-visible:outline-brand-leaf"
         >
-          {visible ? "Ocultar" : "Mostrar"}
+          {visible ? hideLabel : showLabel}
         </button>
       }
     />

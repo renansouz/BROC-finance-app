@@ -5,19 +5,16 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { createFirstHouse } from "@/domain/households/service";
+import type { ErrorCode } from "@/i18n";
 import { getAuth } from "@/lib/auth-server";
-import { parseHouse, parseSignIn, parseSignUp, safeNext } from "@/lib/forms";
+import { parseSignIn, parseSignUp, parseStart, safeNext } from "@/lib/forms";
 
+// Ações devolvem códigos de erro; a tela traduz (S-70).
 export type FormState = {
-  fieldErrors?: Record<string, string | undefined>;
-  formError?: string;
+  fieldErrors?: Partial<Record<string, ErrorCode>>;
+  formError?: ErrorCode;
   values?: Record<string, string | undefined>;
 };
-
-const SYSTEM_ERROR =
-  "Algo deu errado do nosso lado. Tente de novo em instantes.";
-const TOO_MANY =
-  "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
 
 // Erro inesperado: registra só o tipo, nunca e-mail nem senha.
 function logUnexpected(where: string, err: unknown) {
@@ -41,20 +38,18 @@ export async function signUpAction(
   } catch (err) {
     if (err instanceof APIError) {
       if (err.statusCode === 429)
-        return { formError: TOO_MANY, values: { name, email } };
+        return { formError: "auth.tooMany", values: { name, email } };
       if (String(err.body?.code).startsWith("USER_ALREADY_EXISTS")) {
         return {
-          fieldErrors: {
-            email: "Já existe uma conta com esse e-mail. Tente entrar.",
-          },
+          fieldErrors: { email: "email.taken" },
           values: { name, email },
         };
       }
     }
     logUnexpected("cadastro", err);
-    return { formError: SYSTEM_ERROR, values: { name, email } };
+    return { formError: "system", values: { name, email } };
   }
-  redirect("/criar-casa");
+  redirect("/comecar");
 }
 
 export async function signInAction(
@@ -72,38 +67,40 @@ export async function signInAction(
   } catch (err) {
     if (err instanceof APIError) {
       if (err.statusCode === 429)
-        return { formError: TOO_MANY, values: { email } };
+        return { formError: "auth.tooMany", values: { email } };
       if (err.statusCode === 401 || err.statusCode === 400) {
-        return {
-          formError: "E-mail ou senha não conferem.",
-          values: { email },
-        };
+        return { formError: "auth.invalid", values: { email } };
       }
     }
     logUnexpected("entrar", err);
-    return { formError: SYSTEM_ERROR, values: { email } };
+    return { formError: "system", values: { email } };
   }
   redirect(next);
 }
 
-export async function createHouseAction(
+// Começo: sozinho (a casa leva o nome da pessoa, que não aparece na tela) ou em
+// família (com nome). Internamente as duas são um workspace (S-71).
+export async function startAction(
   _: FormState,
   form: FormData,
 ): Promise<FormState> {
   const h = await headers();
   const session = await getAuth().api.getSession({ headers: h });
   if (!session) redirect("/entrar");
-  const parsed = parseHouse(form);
+  const parsed = parseStart(form);
   if (!parsed.ok)
     return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  const displayName = session.user.name.slice(0, 60);
+  const name = parsed.data.kind === "family" ? parsed.data.name : displayName;
   try {
     await createFirstHouse(getDb(), session.user.id, {
-      name: parsed.data.name,
-      displayName: session.user.name.slice(0, 60),
+      name,
+      displayName,
+      kind: parsed.data.kind,
     });
   } catch (err) {
-    logUnexpected("criar-casa", err);
-    return { formError: SYSTEM_ERROR, values: { name: parsed.data.name } };
+    logUnexpected("comecar", err);
+    return { formError: "system", values: { kind: parsed.data.kind, name } };
   }
   redirect("/app");
 }

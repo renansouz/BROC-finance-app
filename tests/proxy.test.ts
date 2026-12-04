@@ -22,7 +22,7 @@ describe("proxy (checagem otimista; a página confere a sessão de verdade)", ()
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("só vigia o app e a criação de casa", () => {
-    expect(config.matcher).toEqual(["/app/:path*", "/criar-casa"]);
+  it("só vigia o app e o começo", () => {
+    expect(config.matcher).toEqual(["/app/:path*", "/comecar"]);
   });
 });

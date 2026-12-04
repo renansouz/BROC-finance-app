@@ -7,54 +7,69 @@ import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
+import type { Messages } from "@/i18n";
 
-export function SignUpForm() {
+type Props = {
+  copy: Messages["signUp"];
+  common: Messages["common"];
+  errors: Messages["errors"];
+};
+
+export function SignUpForm({ copy, common, errors }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     signUpAction,
     {},
   );
+  const err = (k: string) => {
+    const c = state.fieldErrors?.[k];
+    return c ? errors[c] : undefined;
+  };
   return (
     <form action={action} noValidate className="flex flex-1 flex-col gap-5">
-      <FormMessage>{state.formError}</FormMessage>
+      <FormMessage>
+        {state.formError ? errors[state.formError] : undefined}
+      </FormMessage>
       <Field
         name="name"
-        label="Como você quer ser chamado?"
+        label={copy.name}
         autoComplete="given-name"
         autoCapitalize="words"
         required
         maxLength={60}
         defaultValue={state.values?.name}
-        error={state.fieldErrors?.name}
+        error={err("name")}
       />
       <Field
         name="email"
-        label="E-mail"
+        label={copy.email}
         type="email"
         inputMode="email"
         autoComplete="email"
         autoCapitalize="none"
         required
         defaultValue={state.values?.email}
-        error={state.fieldErrors?.email}
+        error={err("email")}
       />
       <PasswordField
         name="password"
-        label="Senha"
+        label={copy.password}
         autoComplete="new-password"
-        hint="Pelo menos 10 caracteres. Uma frase curta funciona bem."
-        error={state.fieldErrors?.password}
+        showLabel={common.showPassword}
+        hideLabel={common.hidePassword}
+        hint={copy.passwordHint}
+        error={err("password")}
       />
       <div className="mt-auto flex flex-col gap-3 pt-4">
         <Button type="submit" pending={pending}>
-          Criar conta
+          {copy.submit}
         </Button>
         <p className="text-center text-sm text-muted">
-          Já tem conta?{" "}
+          {copy.hasAccount}{" "}
           <Link
             href="/entrar"
             className="font-semibold text-primary underline-offset-4 hover:underline"
           >
-            Entrar
+            {copy.signInLink}
           </Link>
         </p>
       </div>

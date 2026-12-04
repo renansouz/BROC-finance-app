@@ -5,15 +5,17 @@ import { signOutAction } from "@/app/actions";
 import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
+import { fill, getMessages } from "@/i18n";
 import { firstName, housesOf, requireUser } from "@/lib/session";
 
 export const metadata: Metadata = {
-  title: "Início | BROC.",
+  title: getMessages().app.metaTitle,
   robots: { index: false, follow: false },
 };
 
 // Casca do app: o topo aparece na hora; o que depende da sessão chega em streaming.
 export default function AppHome() {
+  const m = getMessages();
   return (
     <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
@@ -24,11 +26,21 @@ export default function AppHome() {
               type="submit"
               className="min-h-11 rounded-full px-4 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
             >
-              Sair
+              {m.common.signOut}
             </button>
           </form>
         </header>
-        <Suspense fallback={<Loading />}>
+        <Suspense
+          fallback={
+            <div
+              className="flex flex-1 flex-col items-center justify-center gap-3"
+              aria-busy="true"
+            >
+              <Mascot pose="pensando" size={96} />
+              <p className="text-sm text-muted">{m.app.loading}</p>
+            </div>
+          }
+        >
           <Home />
         </Suspense>
       </div>
@@ -37,15 +49,19 @@ export default function AppHome() {
 }
 
 async function Home() {
+  const m = getMessages();
   const user = await requireUser();
   const [house] = await housesOf(user.id);
-  if (!house) redirect("/criar-casa");
+  if (!house) redirect("/comecar");
+  const family = house.kind === "family";
   return (
     <>
       <section className="pt-6 pb-8 animate-rise">
-        <p className="text-sm font-semibold text-muted">{house.name}</p>
+        {family ? (
+          <p className="text-sm font-semibold text-muted">{house.name}</p>
+        ) : null}
         <h1 className="font-display text-4xl font-bold leading-tight text-ink">
-          Oi, {firstName(user.name)}.
+          {fill(m.app.hello, { name: firstName(user.name) })}
         </h1>
       </section>
       <section
@@ -54,33 +70,20 @@ async function Home() {
       >
         <Mascot pose="feliz" size={132} className="animate-float" />
         <h2 id="vazio" className="font-display text-xl font-bold text-ink">
-          Nenhum gasto anotado ainda.
+          {m.app.emptyTitle}
         </h2>
         <p className="text-base text-muted">
-          Quando você lançar o primeiro, ele aparece aqui. No fim do mês, o BROC
-          soma por categoria, por pessoa e mostra quem deve quanto a quem.
+          {family ? m.app.emptyFamily : m.app.emptyIndividual}
         </p>
       </section>
       <div className="mt-auto pt-6">
         <Button disabled aria-describedby="em-breve">
-          Lançar gasto
+          {m.app.addExpense}
         </Button>
         <p id="em-breve" className="pt-2 text-center text-sm text-muted">
-          Em breve.
+          {m.common.soon}
         </p>
       </div>
     </>
-  );
-}
-
-function Loading() {
-  return (
-    <div
-      className="flex flex-1 flex-col items-center justify-center gap-3"
-      aria-busy="true"
-    >
-      <Mascot pose="pensando" size={96} />
-      <p className="text-sm text-muted">Abrindo a sua casa…</p>
-    </div>
   );
 }
