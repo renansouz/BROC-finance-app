@@ -64,7 +64,14 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
-  const { anotado } = await searchParams;
+  const { anotado, atualizado, excluido } = await searchParams;
+  const notice = anotado
+    ? m.expense.saved
+    : atualizado
+      ? m.expense.updated
+      : excluido
+        ? m.expense.deleted
+        : null;
   const today = todayIn(house);
   const month = today.slice(0, 7);
   const { items, totalMinor } = await monthOf(house, month);
@@ -86,13 +93,13 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         </h1>
       </section>
 
-      {anotado ? (
+      {notice ? (
         <p
           role="status"
           className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-ink animate-rise"
         >
           <Mascot pose="dando-joia" size={36} />
-          {m.expense.saved}
+          {notice}
         </p>
       ) : null}
 
@@ -119,8 +126,8 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
           aria-labelledby="mes"
           className="flex flex-col gap-4 animate-rise"
         >
-          <div className="rounded-2xl bg-brand-forest px-5 py-4 text-white">
-            <h2 id="mes" className="text-sm font-semibold text-white/70">
+          <div className="rounded-2xl border-b-4 border-primary-edge bg-primary px-5 py-4 text-on-primary">
+            <h2 id="mes" className="text-sm font-semibold text-on-primary/90">
               {fill(m.month.total, { month: monthName(month, house.locale) })}
             </h2>
             <p className="font-display text-[clamp(1.9rem,9vw,2.5rem)] font-bold tabular-nums">
@@ -134,31 +141,69 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
               </h3>
               <ul className="divide-y divide-line overflow-hidden rounded-2xl border-2 border-line bg-surface">
                 {rows.map((r) => (
-                  <li key={r.id} className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-base font-semibold text-ink">
-                        {r.description ??
-                          categoryLabel(r.categoryKey, r.categoryName)}
-                      </span>
-                      <span className="truncate text-sm text-muted">
-                        {[
-                          r.description
-                            ? categoryLabel(r.categoryKey, r.categoryName)
-                            : null,
-                          r.instrumentName,
-                          family
-                            ? r.ownership === "shared"
-                              ? m.month.shared
-                              : firstName(r.ownerName ?? "")
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </div>
-                    <span className="shrink-0 font-semibold text-ink tabular-nums">
-                      {money(r.amountMinor)}
-                    </span>
+                  <li key={r.id}>
+                    {r.registeredByMemberId === house.memberId ? (
+                      <Link
+                        href={`/app/gasto/${r.id}`}
+                        aria-label={`${m.expense.edit}: ${r.description ?? categoryLabel(r.categoryKey, r.categoryName)}, ${money(r.amountMinor)}`}
+                        className="flex items-center gap-3 px-4 py-3 hover:bg-bg focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-brand-leaf"
+                      >
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-base font-semibold text-ink">
+                            {r.description ??
+                              categoryLabel(r.categoryKey, r.categoryName)}
+                          </span>
+                          <span className="truncate text-sm text-muted">
+                            {[
+                              r.description
+                                ? categoryLabel(r.categoryKey, r.categoryName)
+                                : null,
+                              r.instrumentName,
+                              family
+                                ? r.ownership === "shared"
+                                  ? m.month.shared
+                                  : firstName(r.ownerName ?? "")
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-semibold text-ink tabular-nums">
+                          {money(r.amountMinor)}
+                        </span>
+                        <span aria-hidden="true" className="text-muted">
+                          ›
+                        </span>
+                      </Link>
+                    ) : (
+                      <div className="flex items-center gap-3 px-4 py-3">
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-base font-semibold text-ink">
+                            {r.description ??
+                              categoryLabel(r.categoryKey, r.categoryName)}
+                          </span>
+                          <span className="truncate text-sm text-muted">
+                            {[
+                              r.description
+                                ? categoryLabel(r.categoryKey, r.categoryName)
+                                : null,
+                              r.instrumentName,
+                              family
+                                ? r.ownership === "shared"
+                                  ? m.month.shared
+                                  : firstName(r.ownerName ?? "")
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-semibold text-ink tabular-nums">
+                          {money(r.amountMinor)}
+                        </span>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

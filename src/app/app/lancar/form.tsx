@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { expenseAction, type FormState } from "@/app/actions";
+import {
+  deleteExpenseAction,
+  expenseAction,
+  type FormState,
+  updateExpenseAction,
+} from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { ChipGroup } from "@/components/ui/chip-group";
 import { Field } from "@/components/ui/field";
@@ -10,6 +15,15 @@ import { FormMessage } from "@/components/ui/form-message";
 import type { Messages } from "@/i18n";
 
 type Option = { value: string; label: string };
+export type ExpenseInitial = {
+  id: string;
+  amount: string;
+  categoryId: string;
+  instrumentId: string;
+  belongsTo: string;
+  purchaseDate: string;
+  description: string;
+};
 type Props = {
   today: string;
   methods: Option[];
@@ -17,10 +31,12 @@ type Props = {
   belongsTo: Option[] | null;
   copy: Messages["expense"];
   errors: Messages["errors"];
+  // Com initial, o formulário edita um gasto existente (S-80).
+  initial?: ExpenseInitial;
 };
 
-// Anotar gasto em poucos toques: o valor primeiro (teclado numérico), depois
-// categoria e como pagou. Na família, "de quem é" começa em "Nós".
+// Anotar ou editar gasto em poucos toques: o valor primeiro (teclado numérico),
+// depois categoria e como pagou. Na família, "de quem é" começa em "Nós".
 export function ExpenseForm({
   today,
   methods,
@@ -28,12 +44,13 @@ export function ExpenseForm({
   belongsTo,
   copy,
   errors,
+  initial,
 }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
-    expenseAction,
+    initial ? updateExpenseAction : expenseAction,
     {},
   );
-  const v = state.values ?? {};
+  const v = { ...initial, ...state.values };
   const [category, setCategory] = useState(v.categoryId ?? "");
   const [method, setMethod] = useState(
     v.instrumentId ?? methods[0]?.value ?? "",
@@ -41,6 +58,7 @@ export function ExpenseForm({
   const [owner, setOwner] = useState(
     v.belongsTo ?? (belongsTo ? "shared" : "me"),
   );
+  const [confirming, setConfirming] = useState(false);
   // Uma chave por formulário aberto: reenviar (clique duplo, rede lenta) não duplica.
   const [key] = useState(() => crypto.randomUUID());
   const err = (k: string) => {
@@ -49,109 +67,140 @@ export function ExpenseForm({
   };
 
   return (
-    <form
-      action={action}
-      noValidate
-      className="flex flex-1 flex-col gap-[clamp(0.9rem,2.8dvh,1.5rem)]"
-    >
-      <input type="hidden" name="key" value={key} />
-      {belongsTo ? null : <input type="hidden" name="belongsTo" value="me" />}
-      <header className="flex min-h-12 items-center justify-between">
-        <h1 className="font-display text-2xl font-bold text-ink">
-          {copy.title}
-        </h1>
-        <Link
-          href="/app"
-          className="min-h-11 content-center rounded-full px-3 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
-        >
-          {copy.cancel}
-        </Link>
-      </header>
-      <FormMessage>
-        {state.formError ? errors[state.formError] : undefined}
-      </FormMessage>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="amount" className="text-sm font-semibold text-ink">
-          {copy.amount}
-        </label>
-        <div className="flex items-baseline gap-2 rounded-2xl border-2 border-line bg-surface px-4 py-2 focus-within:border-primary has-aria-invalid:border-danger">
-          <span
-            aria-hidden="true"
-            className="font-display text-2xl font-bold text-muted"
+    <div className="flex flex-1 flex-col">
+      <form
+        action={action}
+        noValidate
+        className="flex flex-1 flex-col gap-[clamp(0.9rem,2.8dvh,1.5rem)]"
+      >
+        <input type="hidden" name="key" value={key} />
+        {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
+        {belongsTo ? null : <input type="hidden" name="belongsTo" value="me" />}
+        <header className="flex min-h-12 items-center justify-between">
+          <h1 className="font-display text-2xl font-bold text-ink">
+            {initial ? copy.editTitle : copy.title}
+          </h1>
+          <Link
+            href="/app"
+            className="min-h-11 content-center rounded-full px-3 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
           >
-            R$
-          </span>
-          <input
-            id="amount"
-            name="amount"
-            inputMode="decimal"
-            autoComplete="off"
-            enterKeyHint="next"
-            placeholder={copy.amountPlaceholder}
-            defaultValue={v.amount}
-            aria-invalid={err("amount") ? true : undefined}
-            aria-describedby={err("amount") ? "amount-erro" : undefined}
-            // biome-ignore lint/a11y/noAutofocus: o valor é o primeiro e quase único campo a digitar
-            autoFocus
-            className="min-h-14 w-full bg-transparent font-display text-[clamp(2rem,10vw,2.75rem)] font-bold text-ink tabular-nums placeholder:text-muted/40 focus:outline-none"
-          />
-        </div>
-        {err("amount") ? (
-          <p id="amount-erro" className="text-sm text-danger">
-            {err("amount")}
-          </p>
-        ) : null}
-      </div>
+            {copy.cancel}
+          </Link>
+        </header>
+        <FormMessage>
+          {state.formError ? errors[state.formError] : undefined}
+        </FormMessage>
 
-      <ChipGroup
-        name="categoryId"
-        legend={copy.category}
-        options={categories}
-        value={category}
-        onChange={setCategory}
-        error={err("categoryId")}
-      />
-      <ChipGroup
-        name="instrumentId"
-        legend={copy.method}
-        options={methods}
-        value={method}
-        onChange={setMethod}
-        error={err("instrumentId")}
-      />
-      {belongsTo ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="amount" className="text-sm font-semibold text-ink">
+            {copy.amount}
+          </label>
+          <div className="flex items-baseline gap-2 rounded-2xl border-2 border-line bg-surface px-4 py-2 focus-within:border-primary has-aria-invalid:border-danger">
+            <span
+              aria-hidden="true"
+              className="font-display text-2xl font-bold text-muted"
+            >
+              R$
+            </span>
+            <input
+              id="amount"
+              name="amount"
+              inputMode="decimal"
+              autoComplete="off"
+              enterKeyHint="next"
+              placeholder={copy.amountPlaceholder}
+              defaultValue={v.amount}
+              aria-invalid={err("amount") ? true : undefined}
+              aria-describedby={err("amount") ? "amount-erro" : undefined}
+              // biome-ignore lint/a11y/noAutofocus: o valor é o primeiro e quase único campo a digitar
+              autoFocus={!initial}
+              className="min-h-14 w-full bg-transparent font-display text-[clamp(2rem,10vw,2.75rem)] font-bold text-ink tabular-nums placeholder:text-muted/40 focus:outline-none"
+            />
+          </div>
+          {err("amount") ? (
+            <p id="amount-erro" className="text-sm text-danger">
+              {err("amount")}
+            </p>
+          ) : null}
+        </div>
+
         <ChipGroup
-          name="belongsTo"
-          legend={copy.belongsTo}
-          options={belongsTo}
-          value={owner}
-          onChange={setOwner}
-          error={err("belongsTo")}
+          name="categoryId"
+          legend={copy.category}
+          options={categories}
+          value={category}
+          onChange={setCategory}
+          error={err("categoryId")}
         />
+        <ChipGroup
+          name="instrumentId"
+          legend={copy.method}
+          options={methods}
+          value={method}
+          onChange={setMethod}
+          error={err("instrumentId")}
+        />
+        {belongsTo ? (
+          <ChipGroup
+            name="belongsTo"
+            legend={copy.belongsTo}
+            options={belongsTo}
+            value={owner}
+            onChange={setOwner}
+            error={err("belongsTo")}
+          />
+        ) : null}
+        <Field
+          name="description"
+          label={copy.description}
+          placeholder={copy.descriptionPlaceholder}
+          maxLength={140}
+          autoComplete="off"
+          defaultValue={v.description}
+          error={err("description")}
+        />
+        <Field
+          name="purchaseDate"
+          label={copy.date}
+          type="date"
+          max={today}
+          defaultValue={v.purchaseDate ?? today}
+          error={err("purchaseDate")}
+        />
+        <div className="sticky bottom-0 -mx-5 mt-auto bg-gradient-to-t from-bg via-bg to-bg/0 px-5 pt-6 pb-[max(env(safe-area-inset-bottom),0.25rem)]">
+          <Button type="submit" pending={pending}>
+            {initial ? copy.save : copy.submit}
+          </Button>
+        </div>
+      </form>
+      {initial ? (
+        // Excluir pede um segundo toque, sem janela do navegador no meio.
+        <form action={deleteExpenseAction} className="pt-1 pb-2">
+          <input type="hidden" name="id" value={initial.id} />
+          {/* key diferente: o React cria outro botão. Sem isso ele reaproveitaria o
+              mesmo, trocando type="button" por "submit" no meio do clique, e o
+              primeiro toque já excluía (achado no teste de navegador). */}
+          {confirming ? (
+            <Button
+              key="confirmar"
+              type="submit"
+              variant="ghost"
+              className="!text-danger"
+            >
+              {copy.confirmDelete}
+            </Button>
+          ) : (
+            <Button
+              key="perguntar"
+              variant="ghost"
+              className="!text-danger"
+              onClick={() => setConfirming(true)}
+            >
+              {copy.delete}
+            </Button>
+          )}
+        </form>
       ) : null}
-      <Field
-        name="description"
-        label={copy.description}
-        placeholder={copy.descriptionPlaceholder}
-        maxLength={140}
-        autoComplete="off"
-        defaultValue={v.description}
-        error={err("description")}
-      />
-      <Field
-        name="purchaseDate"
-        label={copy.date}
-        type="date"
-        max={today}
-        defaultValue={v.purchaseDate ?? today}
-        error={err("purchaseDate")}
-      />
-      <div className="sticky bottom-0 -mx-5 mt-auto bg-gradient-to-t from-bg via-bg to-bg/0 px-5 pt-6 pb-[max(env(safe-area-inset-bottom),0.25rem)]">
-        <Button type="submit" pending={pending}>
-          {copy.submit}
-        </Button>
-      </div>
-    </form>
+    </div>
   );
 }

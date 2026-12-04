@@ -4,7 +4,12 @@ import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { ExpenseError, recordExpense } from "@/domain/expenses/service";
+import {
+  deleteExpense,
+  ExpenseError,
+  recordExpense,
+  updateExpense,
+} from "@/domain/expenses/service";
 import {
   addPeople,
   createFirstHouse,
@@ -207,6 +212,58 @@ export async function expenseAction(
     return { formError: "system", values };
   }
   redirect("/app?anotado=1");
+}
+
+// Editar gasto: as mesmas regras do anotar, só para quem anotou (S-80).
+export async function updateExpenseAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const id = form.get("id")?.toString() ?? "";
+  const parsed = parseExpense(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  const { key: _key, ...data } = parsed.data;
+  try {
+    await updateExpense(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      id,
+      data,
+    );
+  } catch (err) {
+    const values = Object.fromEntries(
+      [...form.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]),
+    );
+    if (err instanceof ExpenseError && err.code === "expense_not_found")
+      redirect("/app");
+    if (err instanceof ExpenseError && err.code === "instrument_not_yours") {
+      return { fieldErrors: { instrumentId: "expense.method" }, values };
+    }
+    if (err instanceof LedgerError && err.code.startsWith("benefit")) {
+      return { fieldErrors: { categoryId: "expense.benefit" }, values };
+    }
+    logUnexpected("editar-gasto", err);
+    return { formError: "system", values };
+  }
+  redirect("/app?atualizado=1");
+}
+
+export async function deleteExpenseAction(form: FormData) {
+  const house = await sessionHouse("done");
+  const id = form.get("id")?.toString() ?? "";
+  try {
+    await deleteExpense(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      id,
+    );
+  } catch (err) {
+    if (!(err instanceof ExpenseError)) logUnexpected("excluir-gasto", err);
+    redirect("/app");
+  }
+  redirect("/app?excluido=1");
 }
 
 export async function signOutAction() {

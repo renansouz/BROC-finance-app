@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { withUser } from "@/db/with-user";
 import { withWorkspace } from "@/db/with-workspace";
-import { listMonth } from "@/domain/expenses/service";
+import { getExpense, listMonth } from "@/domain/expenses/service";
 import {
   listCategories,
   listMyHouses,
@@ -67,4 +67,10 @@ export function monthOf(house: House, month: string) {
 // "Hoje" no fuso da casa, não no do servidor.
 export function todayIn(house: House) {
   return toCalendarDate(new Date(), house.timezone);
+}
+
+export function expenseToEdit(house: House, id: string) {
+  return withWorkspace(getDb(), house.workspaceId, (tx) =>
+    getExpense(tx, house.memberId, id),
+  );
 }

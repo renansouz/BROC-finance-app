@@ -42,6 +42,7 @@ describe("parseExpense", () => {
     ["1.234,56", 123456],
     ["R$ 7", 700],
     ["0,05", 5],
+    ["1234,56", 123456],
   ])("valor %s vira %i centavos", (amount, cents) => {
     const r = parseExpense(form({ amount }));
     expect(r.ok && r.data.amountMinor).toBe(cents);
