@@ -78,6 +78,20 @@
       "when": 1796387615474,
       "tag": "0010_installments",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796389555857,
+      "tag": "0011_statement_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796389986754,
+      "tag": "0012_recurring_bills",
+      "breakpoints": true
     }
   ]
 }

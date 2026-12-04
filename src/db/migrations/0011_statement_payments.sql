@@ -1,0 +1,2 @@
+ALTER TABLE "transfers" ADD COLUMN "statement_month" date;--> statement-breakpoint
+ALTER TABLE "transfers" ADD CONSTRAINT "transfers_statement_check" CHECK ("transfers"."statement_month" is null or extract(day from "transfers"."statement_month") = 1);

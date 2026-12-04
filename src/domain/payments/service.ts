@@ -16,7 +16,7 @@ import { type PaymentKind, paymentKinds } from "./kinds";
 // Meio de pagamento (S-76): o que a pessoa escolhe ao lançar um gasto ("Crédito
 // Renan", "Pix Nicole", "VR"). Por trás, uma conta (de onde sai o dinheiro, com o dono
 // que paga a conta) e um instrumento (o que se usa na compra). Quem paga é o que o
-// acerto do mês (S-63) usa para saber a quem se deve.
+// totais por pessoa usam para saber de quem é o gasto.
 
 const shape: Record<
   PaymentKind,

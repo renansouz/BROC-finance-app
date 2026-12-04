@@ -3,11 +3,25 @@
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { validate } from "uuid";
 import { getDb } from "@/db/client";
+import {
+  BillError,
+  createBill,
+  deleteBill,
+  payBill,
+  setBillSkipped,
+  updateBill,
+} from "@/domain/bills/service";
+import {
+  payStatement,
+  StatementPaymentError,
+} from "@/domain/credit/statement-payments";
 import {
   deleteExpense,
   ExpenseError,
   recordExpense,
+  refundExpense,
   updateExpense,
 } from "@/domain/expenses/service";
 import {
@@ -25,14 +39,18 @@ import { createPaymentMethods } from "@/domain/payments/service";
 import type { ErrorCode } from "@/i18n";
 import { parseAuthEnv } from "@/lib/auth-config";
 import { getAuth } from "@/lib/auth-server";
+import { isValidCalendarDate, toCalendarDate } from "@/lib/dates";
 import {
   afterSignUpPath,
+  parseBill,
+  parseBillPayment,
   parseExpense,
   parsePayment,
   parsePeople,
   parseSignIn,
   parseSignUp,
   parseStart,
+  parseStatementPayment,
   safeNext,
 } from "@/lib/forms";
 import { stepPath } from "@/lib/onboarding";
@@ -355,4 +373,187 @@ export async function acceptInviteAction(
   }
   const current = await onboardingStep(getDb(), session.user.id);
   redirect(stepPath(current.step));
+}
+
+// Registrar o pagamento de uma fatura. Quem paga vem da sessão.
+export async function payStatementAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const parsed = parseStatementPayment(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await payStatement(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      parsed.data,
+    );
+  } catch (err) {
+    const values = Object.fromEntries(
+      [...form.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]),
+    );
+    if (err instanceof StatementPaymentError) {
+      if (err.code === "amount_exceeds_open")
+        return { fieldErrors: { amount: "statement.tooMuch" }, values };
+      if (err.code === "invalid_source")
+        return { fieldErrors: { fromAccountId: "statement.source" }, values };
+      redirect("/app/faturas");
+    }
+    logUnexpected("pagar-fatura", err);
+    return { formError: "system", values };
+  }
+  redirect("/app/faturas?pago=1");
+}
+
+// Estornar uma compra inteira. Quem estorna vem da sessão.
+export async function refundExpenseAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const id = form.get("id")?.toString() ?? "";
+  const refundDate = form.get("refundDate")?.toString() ?? "";
+  const key = form.get("key")?.toString() ?? "";
+  const values = { refundDate };
+  if (!isValidCalendarDate(refundDate) || !validate(id) || !validate(key)) {
+    return { fieldErrors: { refundDate: "expense.date" }, values };
+  }
+  try {
+    await refundExpense(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      { id, refundDate, key },
+    );
+  } catch (err) {
+    if (err instanceof ExpenseError) {
+      if (err.code === "refund_before_purchase")
+        return { fieldErrors: { refundDate: "expense.refundBefore" }, values };
+      redirect("/app");
+    }
+    logUnexpected("estornar", err);
+    return { formError: "system", values };
+  }
+  redirect("/app?estornado=1");
+}
+
+const billActor = (house: { workspaceId: string; memberId: string }) => ({
+  workspaceId: house.workspaceId,
+  memberId: house.memberId,
+});
+
+function formValues(form: FormData) {
+  return Object.fromEntries(
+    [...form.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]),
+  );
+}
+
+// Criar uma conta fixa mensal.
+export async function createBillAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const parsed = parseBill(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await createBill(
+      getDb(),
+      billActor(house),
+      parsed.data,
+      toCalendarDate(new Date(), house.timezone),
+    );
+  } catch (err) {
+    const values = formValues(form);
+    if (err instanceof ExpenseError && err.code === "shared_needs_family")
+      return { fieldErrors: { belongsTo: "bill.invalid" }, values };
+    logUnexpected("criar-conta-fixa", err);
+    return { formError: "system", values };
+  }
+  redirect("/app/contas?criada=1");
+}
+
+// Alterar uma conta fixa (só quem criou).
+export async function updateBillAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const id = form.get("id")?.toString() ?? "";
+  const parsed = parseBill(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await updateBill(
+      getDb(),
+      billActor(house),
+      id,
+      parsed.data,
+      toCalendarDate(new Date(), house.timezone),
+    );
+  } catch (err) {
+    if (err instanceof BillError) redirect("/app/contas");
+    const values = formValues(form);
+    if (err instanceof ExpenseError && err.code === "shared_needs_family")
+      return { fieldErrors: { belongsTo: "bill.invalid" }, values };
+    logUnexpected("alterar-conta-fixa", err);
+    return { formError: "system", values };
+  }
+  redirect("/app/contas?atualizada=1");
+}
+
+export async function deleteBillAction(form: FormData) {
+  const house = await sessionHouse("done");
+  try {
+    await deleteBill(
+      getDb(),
+      billActor(house),
+      form.get("id")?.toString() ?? "",
+    );
+  } catch (err) {
+    if (!(err instanceof BillError)) logUnexpected("excluir-conta-fixa", err);
+    redirect("/app/contas");
+  }
+  redirect("/app/contas?excluida=1");
+}
+
+// Confirmar que pagou uma conta fixa: vira gasto com o valor real.
+export async function payBillAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const parsed = parseBillPayment(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await payBill(getDb(), billActor(house), parsed.data);
+  } catch (err) {
+    const values = formValues(form);
+    if (err instanceof BillError) {
+      if (err.code === "instrument_not_yours")
+        return { fieldErrors: { instrumentId: "bill.method" }, values };
+      redirect("/app/contas");
+    }
+    logUnexpected("pagar-conta-fixa", err);
+    return { formError: "system", values };
+  }
+  redirect("/app/contas?paga=1");
+}
+
+export async function skipBillAction(form: FormData) {
+  const house = await sessionHouse("done");
+  try {
+    await setBillSkipped(
+      getDb(),
+      billActor(house),
+      form.get("billId")?.toString() ?? "",
+      form.get("skipped")?.toString() === "1",
+    );
+  } catch (err) {
+    if (!(err instanceof BillError)) logUnexpected("pular-conta-fixa", err);
+  }
+  redirect("/app/contas");
 }

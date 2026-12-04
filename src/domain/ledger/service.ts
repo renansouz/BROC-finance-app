@@ -69,7 +69,13 @@ const transferInput = z.strictObject({
   toAccountId: id,
   amountMinor: amount,
   transferDate: calendarDate,
+  // Mês da fatura (AAAA-MM) quando a transferência paga um cartão.
+  statementMonth: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
   description: z.string().max(500).optional(),
+  idempotencyKey: z.string().min(1).max(200).optional(),
 });
 
 function parse<T>(schema: z.ZodType<T>, raw: unknown): T {
@@ -268,8 +274,12 @@ export async function createTransfer(
       amountMinor: input.amountMinor,
       currency: from.currency,
       transferDate: input.transferDate,
+      statementMonth: input.statementMonth
+        ? `${input.statementMonth}-01`
+        : null,
       description: input.description ?? null,
       registeredByMemberId: actor.memberId,
+      idempotencyKey: input.idempotencyKey ?? null,
     })
     .returning();
   if (!row) throw new LedgerError("insert_failed", "transferência não gravada");

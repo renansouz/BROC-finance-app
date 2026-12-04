@@ -276,3 +276,174 @@ export function parseExpense(
     },
   };
 }
+
+export type StatementPaymentData = {
+  cardAccountId: string;
+  statementMonth: string;
+  fromAccountId: string;
+  amountMinor: number;
+  paidDate: string;
+  key: string;
+};
+type StatementPaymentField =
+  | "amount"
+  | "paidDate"
+  | "fromAccountId"
+  | "statementMonth";
+
+// Pagamento de fatura: valor no formato do Brasil, data e conta de onde sai.
+export function parseStatementPayment(
+  form: FormData,
+): FormResult<StatementPaymentData, StatementPaymentField> {
+  const raw = {
+    cardAccountId: text(form, "cardAccountId"),
+    statementMonth: text(form, "statementMonth"),
+    fromAccountId: text(form, "fromAccountId"),
+    amount: text(form, "amount"),
+    paidDate: text(form, "paidDate"),
+    key: text(form, "key"),
+  };
+  const fieldErrors: Partial<Record<StatementPaymentField, ErrorCode>> = {};
+  const money = parseMoneyInput(raw.amount);
+  if (!money.ok || money.cents <= 0) fieldErrors.amount = "statement.amount";
+  if (!isValidCalendarDate(raw.paidDate))
+    fieldErrors.paidDate = "statement.date";
+  if (!validate(raw.fromAccountId))
+    fieldErrors.fromAccountId = "statement.source";
+  if (
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(raw.statementMonth) ||
+    !validate(raw.cardAccountId) ||
+    !validate(raw.key)
+  ) {
+    fieldErrors.statementMonth = "statement.invalid";
+  }
+  if (Object.keys(fieldErrors).length > 0 || !money.ok) {
+    return { ok: false, fieldErrors, values: raw };
+  }
+  return {
+    ok: true,
+    data: {
+      cardAccountId: raw.cardAccountId,
+      statementMonth: raw.statementMonth,
+      fromAccountId: raw.fromAccountId,
+      amountMinor: money.cents,
+      paidDate: raw.paidDate,
+      key: raw.key,
+    },
+  };
+}
+
+export type BillData = {
+  name: string;
+  amountMinor: number;
+  categoryId: string;
+  belongsTo: string;
+  dueDay: number;
+  startMonth: string;
+  endMonth?: string;
+};
+type BillField =
+  | "name"
+  | "amount"
+  | "categoryId"
+  | "belongsTo"
+  | "dueDay"
+  | "startMonth"
+  | "endMonth";
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+// Conta fixa mensal: nome, valor, categoria, de quem é, dia do vencimento e meses.
+export function parseBill(form: FormData): FormResult<BillData, BillField> {
+  const raw = {
+    name: text(form, "name").trim(),
+    amount: text(form, "amount"),
+    categoryId: text(form, "categoryId"),
+    belongsTo: text(form, "belongsTo") || "shared",
+    dueDay: text(form, "dueDay"),
+    startMonth: text(form, "startMonth"),
+    endMonth: text(form, "endMonth"),
+  };
+  const fieldErrors: Partial<Record<BillField, ErrorCode>> = {};
+  const money = parseMoneyInput(raw.amount);
+  const day = /^\d{1,2}$/.test(raw.dueDay) ? Number(raw.dueDay) : 0;
+  if (raw.name.length < 1 || raw.name.length > 60)
+    fieldErrors.name = "bill.name";
+  if (!money.ok || money.cents <= 0) fieldErrors.amount = "bill.amount";
+  if (!validate(raw.categoryId)) fieldErrors.categoryId = "bill.category";
+  if (
+    !(
+      raw.belongsTo === "shared" ||
+      raw.belongsTo === "me" ||
+      validate(raw.belongsTo)
+    )
+  ) {
+    fieldErrors.belongsTo = "bill.invalid";
+  }
+  if (day < 1 || day > 31) fieldErrors.dueDay = "bill.day";
+  if (!MONTH.test(raw.startMonth)) fieldErrors.startMonth = "bill.month";
+  if (
+    raw.endMonth !== "" &&
+    (!MONTH.test(raw.endMonth) || raw.endMonth < raw.startMonth)
+  ) {
+    fieldErrors.endMonth = "bill.month";
+  }
+  if (Object.keys(fieldErrors).length > 0 || !money.ok) {
+    return { ok: false, fieldErrors, values: raw };
+  }
+  return {
+    ok: true,
+    data: {
+      name: raw.name,
+      amountMinor: money.cents,
+      categoryId: raw.categoryId,
+      belongsTo: raw.belongsTo,
+      dueDay: day,
+      startMonth: raw.startMonth,
+      ...(raw.endMonth ? { endMonth: raw.endMonth } : {}),
+    },
+  };
+}
+
+export type BillPaymentData = {
+  billId: string;
+  instrumentId: string;
+  amountMinor: number;
+  paidDate: string;
+  key: string;
+};
+type BillPaymentField = "amount" | "paidDate" | "instrumentId" | "billId";
+
+// Confirmar o pagamento de uma conta fixa: valor real, data e como pagou.
+export function parseBillPayment(
+  form: FormData,
+): FormResult<BillPaymentData, BillPaymentField> {
+  const raw = {
+    billId: text(form, "billId"),
+    instrumentId: text(form, "instrumentId"),
+    amount: text(form, "amount"),
+    paidDate: text(form, "paidDate"),
+    key: text(form, "key"),
+  };
+  const fieldErrors: Partial<Record<BillPaymentField, ErrorCode>> = {};
+  const money = parseMoneyInput(raw.amount);
+  if (!money.ok || money.cents <= 0) fieldErrors.amount = "bill.amount";
+  if (!isValidCalendarDate(raw.paidDate)) fieldErrors.paidDate = "bill.date";
+  if (!validate(raw.instrumentId)) fieldErrors.instrumentId = "bill.method";
+  if (!validate(raw.billId) || !validate(raw.key)) {
+    fieldErrors.billId = "bill.invalid";
+  }
+  if (Object.keys(fieldErrors).length > 0 || !money.ok) {
+    return { ok: false, fieldErrors, values: raw };
+  }
+  return {
+    ok: true,
+    data: {
+      billId: raw.billId,
+      instrumentId: raw.instrumentId,
+      amountMinor: money.cents,
+      paidDate: raw.paidDate,
+      key: raw.key,
+    },
+  };
+}

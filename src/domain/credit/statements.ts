@@ -1,10 +1,11 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   cardProfiles,
   financialAccounts,
   installments,
   instruments,
   transactions,
+  transfers,
 } from "@/db/schema";
 import type { Tx } from "@/db/with-workspace";
 import { installmentSchedule } from "./installments";
@@ -33,6 +34,7 @@ export type StatementPurchase = {
 };
 
 export type StatementItem = {
+  refund?: true;
   description: string | null;
   amountMinor: number;
   purchaseDate: string;
@@ -47,15 +49,28 @@ export type Statement = {
   statementMonth: string; // AAAA-MM
   dueDate: string; // AAAA-MM-DD
   totalMinor: number;
+  paidMinor: number;
   items: StatementItem[];
+};
+
+export type StatementRefund = {
+  id: string;
+  accountId: string;
+  cardName: string;
+  closingDay: number;
+  dueDay: number;
+  refundDate: string;
+  description: string | null;
+  creditMinor: number;
 };
 
 export function buildStatements(
   purchases: readonly StatementPurchase[],
+  refunds: readonly StatementRefund[] = [],
 ): Statement[] {
   const byKey = new Map<string, Statement>();
   const put = (
-    p: StatementPurchase,
+    p: Pick<StatementPurchase, "accountId" | "cardName" | "closingDay">,
     statementMonth: string,
     dueDate: string,
     item: StatementItem,
@@ -70,6 +85,7 @@ export function buildStatements(
         statementMonth,
         dueDate,
         totalMinor: 0,
+        paidMinor: 0,
         items: [],
       };
       byKey.set(key, s);
@@ -101,6 +117,21 @@ export function buildStatements(
       description: p.description,
       amountMinor: p.amountMinor,
       purchaseDate: p.purchaseDate,
+    });
+  }
+  for (const r of refunds) {
+    const [slot] = installmentSchedule({
+      purchaseDate: r.refundDate,
+      closingDay: r.closingDay,
+      dueDay: r.dueDay,
+      amounts: [1],
+    });
+    if (!slot) continue;
+    put(r, slot.statementMonth, slot.dueDate, {
+      refund: true,
+      description: r.description,
+      amountMinor: -r.creditMinor,
+      purchaseDate: r.refundDate,
     });
   }
   const list = [...byKey.values()];
@@ -182,5 +213,69 @@ export async function listStatements(
       dueDate: p.dueDate,
     })),
   }));
-  return buildStatements(purchases).filter((s) => s.dueDate >= fromDate);
+  const paid = await tx
+    .select({
+      accountId: transfers.toAccountId,
+      statementMonth: transfers.statementMonth,
+      total: sql<string>`sum(${transfers.amountMinor})`,
+    })
+    .from(transfers)
+    .where(
+      and(isNotNull(transfers.statementMonth), isNull(transfers.deletedAt)),
+    )
+    .groupBy(transfers.toAccountId, transfers.statementMonth);
+  const paidBy = new Map(
+    paid.map((p) => [
+      `${p.accountId}|${String(p.statementMonth).slice(0, 7)}`,
+      Number(p.total),
+    ]),
+  );
+  const refundRows = await tx
+    .select({
+      id: transactions.id,
+      reversesId: transactions.reversesId,
+      accountId: financialAccounts.id,
+      cardName: financialAccounts.name,
+      closingDay: cardProfiles.closingDay,
+      dueDay: cardProfiles.dueDay,
+      amountMinor: transactions.amountMinor,
+      refundDate: transactions.purchaseDate,
+      description: transactions.description,
+    })
+    .from(transactions)
+    .innerJoin(instruments, eq(instruments.id, transactions.instrumentId))
+    .innerJoin(
+      financialAccounts,
+      eq(financialAccounts.id, transactions.accountId),
+    )
+    .innerJoin(
+      cardProfiles,
+      and(
+        eq(cardProfiles.accountId, financialAccounts.id),
+        isNull(cardProfiles.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(transactions.kind, "refund"),
+        eq(instruments.type, "credit_card"),
+        isNull(transactions.deletedAt),
+      ),
+    );
+  // O crédito é o que ainda ficou cobrado: as parcelas que sobraram; sem parcelas,
+  // a compra inteira.
+  const refunds: StatementRefund[] = refundRows.map((r) => {
+    const kept = byPurchase.get(r.reversesId ?? "") ?? [];
+    const credit =
+      kept.length > 0
+        ? kept.reduce((sum, k) => sum + Number(k.amountMinor), 0)
+        : r.amountMinor;
+    return { ...r, creditMinor: credit };
+  });
+  return buildStatements(purchases, refunds)
+    .map((s) => ({
+      ...s,
+      paidMinor: paidBy.get(`${s.accountId}|${s.statementMonth}`) ?? 0,
+    }))
+    .filter((s) => s.dueDate >= fromDate);
 }

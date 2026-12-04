@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, sql, sum } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { validate } from "uuid";
 import { z } from "zod";
 import {
@@ -18,6 +18,7 @@ import {
   MAX_INSTALLMENTS,
   splitInstallments,
 } from "@/domain/credit/installments";
+import { planRefund } from "@/domain/credit/refunds";
 import { checkBenefitRules } from "@/domain/ledger/rules";
 import { createTransaction, LedgerError } from "@/domain/ledger/service";
 import { competenceMonth, isValidCalendarDate } from "@/lib/dates";
@@ -49,7 +50,10 @@ export type ExpenseErrorCode =
   | "member_not_found"
   | "shared_needs_family"
   | "installments_need_credit"
-  | "card_profile_missing";
+  | "card_profile_missing"
+  | "already_refunded"
+  | "refund_before_purchase"
+  | "expense_refunded";
 
 export class ExpenseError extends Error {
   constructor(readonly code: ExpenseErrorCode) {
@@ -66,46 +70,56 @@ export async function recordExpense(
   raw: unknown,
 ): Promise<{ id: string; created: boolean }> {
   const data = input.parse(raw);
+  return withWorkspace(db, actor.workspaceId, (tx) =>
+    recordExpenseIn(tx, actor, data),
+  );
+}
+
+export type ExpenseInput = z.infer<typeof input>;
+
+// O mesmo gasto, dentro de uma transação que já existe (conta fixa paga grava o gasto
+// e muda o previsto juntos, ou nenhum dos dois).
+export async function recordExpenseIn(
+  tx: Tx,
+  actor: Actor,
+  data: ExpenseInput,
+): Promise<{ id: string; created: boolean }> {
   const idempotencyKey = `expense:${data.key}`;
-  return withWorkspace(db, actor.workspaceId, async (tx) => {
-    // Trava curta pela chave: a segunda tentativa espera a primeira e acha o gasto.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${idempotencyKey}, 0))`,
-    );
-    const [existing] = await tx
-      .select({ id: transactions.id })
-      .from(transactions)
-      .where(eq(transactions.idempotencyKey, idempotencyKey))
-      .limit(1);
-    if (existing) return { id: existing.id, created: false };
+  // Trava curta pela chave: a segunda tentativa espera a primeira e acha o gasto.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${idempotencyKey}, 0))`,
+  );
+  const [existing] = await tx
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(eq(transactions.idempotencyKey, idempotencyKey))
+    .limit(1);
+  if (existing) return { id: existing.id, created: false };
 
-    const mine = await myHolderFor(tx, actor, data.instrumentId);
-
-    const { ownership, ownerMemberId } = await ownerFor(
-      tx,
-      actor,
-      data.belongsTo,
-    );
-
-    const row = await createTransaction(tx, actor, {
-      kind: "expense",
-      amountMinor: data.amountMinor,
-      purchaseDate: data.purchaseDate,
-      instrumentId: data.instrumentId,
-      performedByHolderId: mine.holderId,
-      categoryId: data.categoryId,
-      ownership,
-      ownerMemberId,
-      description: data.description || undefined,
-      idempotencyKey,
-    });
-    await writeInstallments(tx, actor.workspaceId, row.id, mine, {
-      purchaseDate: data.purchaseDate,
-      amountMinor: data.amountMinor,
-      count: data.installments,
-    });
-    return { id: row.id, created: true };
+  const mine = await myHolderFor(tx, actor, data.instrumentId);
+  const { ownership, ownerMemberId } = await ownerFor(
+    tx,
+    actor,
+    data.belongsTo,
+  );
+  const row = await createTransaction(tx, actor, {
+    kind: "expense",
+    amountMinor: data.amountMinor,
+    purchaseDate: data.purchaseDate,
+    instrumentId: data.instrumentId,
+    performedByHolderId: mine.holderId,
+    categoryId: data.categoryId,
+    ownership,
+    ownerMemberId,
+    description: data.description || undefined,
+    idempotencyKey,
   });
+  await writeInstallments(tx, actor.workspaceId, row.id, mine, {
+    purchaseDate: data.purchaseDate,
+    amountMinor: data.amountMinor,
+    count: data.installments,
+  });
+  return { id: row.id, created: true };
 }
 
 // O meio precisa ser de quem anota (S-78): devolve o portador dela.
@@ -188,7 +202,7 @@ async function writeInstallments(
 }
 
 // "De quem é": Nós (só na família), meu, ou outra pessoa desta casa.
-async function ownerFor(
+export async function ownerFor(
   tx: Tx,
   actor: Actor,
   belongsTo: string,
@@ -239,6 +253,7 @@ export async function updateExpense(
       .where(mineToChange(actor, id))
       .limit(1);
     if (!current) throw new ExpenseError("expense_not_found");
+    if (await activeRefund(tx, id)) throw new ExpenseError("expense_refunded");
     const mine = await myHolderFor(tx, actor, data.instrumentId);
     const { ownership, ownerMemberId } = await ownerFor(
       tx,
@@ -299,6 +314,16 @@ export async function deleteExpense(db: Db, actor: Actor, id: string) {
       .returning({ id: transactions.id });
     if (done.length === 0) throw new ExpenseError("expense_not_found");
     await tx
+      .update(transactions)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          eq(transactions.reversesId, id),
+          eq(transactions.kind, "refund"),
+          isNull(transactions.deletedAt),
+        ),
+      );
+    await tx
       .update(installments)
       .set({ deletedAt: new Date() })
       .where(
@@ -337,7 +362,12 @@ export async function getExpense(tx: Tx, memberId: string, id: string) {
       : ownerMemberId === memberId
         ? "me"
         : (ownerMemberId ?? "me");
-  return { ...rest, belongsTo, installments: parcelado?.count ?? 1 };
+  return {
+    ...rest,
+    belongsTo,
+    installments: parcelado?.count ?? 1,
+    refunded: (await activeRefund(tx, id)) !== null,
+  };
 }
 
 // Gastos de um mês (AAAA-MM), do mais novo para o mais antigo, com o total.
@@ -345,13 +375,14 @@ export async function listMonth(tx: Tx, month: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
     throw new RangeError("mês inválido");
   const where = and(
-    eq(transactions.kind, "expense"),
+    inArray(transactions.kind, ["expense", "refund"]),
     eq(transactions.competenceMonth, `${month}-01`),
     isNull(transactions.deletedAt),
   );
   const items = await tx
     .select({
       id: transactions.id,
+      kind: transactions.kind,
       amountMinor: transactions.amountMinor,
       purchaseDate: transactions.purchaseDate,
       description: transactions.description,
@@ -368,8 +399,11 @@ export async function listMonth(tx: Tx, month: string) {
     .leftJoin(instruments, eq(instruments.id, transactions.instrumentId))
     .where(where)
     .orderBy(desc(transactions.purchaseDate), desc(transactions.id));
+  // O estorno desconta do total do mês em que foi feito.
   const [total] = await tx
-    .select({ value: sum(transactions.amountMinor) })
+    .select({
+      value: sql<string>`coalesce(sum(case when ${transactions.kind} = 'refund' then -${transactions.amountMinor} else ${transactions.amountMinor} end), 0)`,
+    })
     .from(transactions)
     .where(where);
   return { items, totalMinor: Number(total?.value ?? 0) };
@@ -404,4 +438,117 @@ export async function listInstallments(tx: Tx, fromDate: string) {
     ...r,
     statementMonth: r.statementMonth.slice(0, 7),
   }));
+}
+
+async function activeRefund(tx: Tx, purchaseId: string) {
+  const [row] = await tx
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.reversesId, purchaseId),
+        eq(transactions.kind, "refund"),
+        isNull(transactions.deletedAt),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+const refundInput = z.strictObject({
+  id,
+  refundDate: z.string().refine(isValidCalendarDate, "data inválida"),
+  key: id,
+});
+
+// Estorno total de uma compra (F3-09). Só quem anotou estorna. No crédito, as parcelas
+// ainda não cobradas são canceladas e o já cobrado volta como crédito na fatura.
+export async function refundExpense(
+  db: Db,
+  actor: Actor,
+  raw: unknown,
+): Promise<{ id: string; created: boolean }> {
+  const data = refundInput.parse(raw);
+  const idempotencyKey = `refund:${data.key}`;
+  return withWorkspace(db, actor.workspaceId, async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${idempotencyKey}, 0))`,
+    );
+    const [again] = await tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(eq(transactions.idempotencyKey, idempotencyKey))
+      .limit(1);
+    if (again) return { id: again.id, created: false };
+
+    const [purchase] = await tx
+      .select()
+      .from(transactions)
+      .where(mineToChange(actor, data.id))
+      .limit(1);
+    if (!purchase) throw new ExpenseError("expense_not_found");
+    if (await activeRefund(tx, purchase.id))
+      throw new ExpenseError("already_refunded");
+    if (data.refundDate < purchase.purchaseDate)
+      throw new ExpenseError("refund_before_purchase");
+
+    const row = await createTransaction(tx, actor, {
+      kind: "refund",
+      amountMinor: purchase.amountMinor,
+      purchaseDate: data.refundDate,
+      instrumentId: purchase.instrumentId ?? undefined,
+      accountId: purchase.instrumentId ? undefined : purchase.accountId,
+      performedByHolderId: purchase.performedByHolderId ?? undefined,
+      categoryId: purchase.categoryId ?? undefined,
+      ownership: purchase.ownership,
+      ownerMemberId: purchase.ownerMemberId ?? undefined,
+      reversesId: purchase.id,
+      description: purchase.description ?? undefined,
+      idempotencyKey,
+    });
+
+    const parts = await tx
+      .select({
+        id: installments.id,
+        statementMonth: installments.statementMonth,
+      })
+      .from(installments)
+      .where(
+        and(
+          eq(installments.purchaseId, purchase.id),
+          isNull(installments.deletedAt),
+        ),
+      );
+    if (parts.length > 0) {
+      const [profile] = await tx
+        .select({
+          closingDay: cardProfiles.closingDay,
+          dueDay: cardProfiles.dueDay,
+        })
+        .from(cardProfiles)
+        .where(
+          and(
+            eq(cardProfiles.accountId, purchase.accountId),
+            isNull(cardProfiles.deletedAt),
+          ),
+        )
+        .limit(1);
+      if (!profile) throw new ExpenseError("card_profile_missing");
+      const plan = planRefund({
+        refundDate: data.refundDate,
+        ...profile,
+        installments: parts.map((p) => ({
+          id: p.id,
+          statementMonth: p.statementMonth.slice(0, 7),
+        })),
+      });
+      if (plan.voidIds.length > 0) {
+        await tx
+          .update(installments)
+          .set({ deletedAt: new Date() })
+          .where(inArray(installments.id, plan.voidIds));
+      }
+    }
+    return { id: row.id, created: true };
+  });
 }

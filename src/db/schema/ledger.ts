@@ -166,6 +166,9 @@ export const transfers = pgTable(
     currency: text("currency").notNull().default("BRL"),
     transferDate: date("transfer_date", { mode: "string" }).notNull(),
     settledDate: date("settled_date", { mode: "string" }),
+    // Preenchido quando a transferência paga uma fatura do cartão (FR-09): o mês da
+    // fatura, sempre no dia 1.
+    statementMonth: date("statement_month", { mode: "string" }),
     description: text("description"),
     registeredByMemberId: uuid("registered_by_member_id").notNull(),
     idempotencyKey: text("idempotency_key"),
@@ -190,6 +193,10 @@ export const transfers = pgTable(
       columns: [t.workspaceId, t.registeredByMemberId],
       foreignColumns: [members.workspaceId, members.id],
     }),
+    check(
+      "transfers_statement_check",
+      sql`${t.statementMonth} is null or extract(day from ${t.statementMonth}) = 1`,
+    ),
     check("transfers_amount_check", sql`${t.amountMinor} > 0`),
     check("transfers_currency_check", sql`char_length(${t.currency}) = 3`),
     check(
@@ -236,6 +243,102 @@ export const installments = pgTable(
     check(
       "installments_statement_check",
       sql`extract(day from ${t.statementMonth}) = 1`,
+    ),
+  ],
+);
+
+// Conta fixa mensal (F3-10): a regra. Não é gasto nem compromisso: só diz o que se
+// espera todo mês. O previsto de cada mês fica em planned_bills e o gasto só nasce
+// quando a pessoa confirma que pagou (FR: previsto, realizado e liquidado separados).
+export const recurrenceRules = pgTable(
+  "recurrence_rules",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    name: text("name").notNull(),
+    amountMinor: money("amount_minor"),
+    categoryId: uuid("category_id").notNull(),
+    instrumentId: uuid("instrument_id"),
+    ownership: ownershipEnum("ownership").notNull().default("shared"),
+    ownerMemberId: uuid("owner_member_id"),
+    dueDay: integer("due_day").notNull(),
+    startMonth: date("start_month", { mode: "string" }).notNull(),
+    endMonth: date("end_month", { mode: "string" }),
+    registeredByMemberId: uuid("registered_by_member_id").notNull(),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("recurrence_rules_workspace_id_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "recurrence_rules_category_fk",
+      columns: [t.workspaceId, t.categoryId],
+      foreignColumns: [categories.workspaceId, categories.id],
+    }),
+    foreignKey({
+      name: "recurrence_rules_instrument_fk",
+      columns: [t.workspaceId, t.instrumentId],
+      foreignColumns: [instruments.workspaceId, instruments.id],
+    }),
+    foreignKey({
+      name: "recurrence_rules_owner_fk",
+      columns: [t.workspaceId, t.ownerMemberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
+    foreignKey({
+      name: "recurrence_rules_registered_by_fk",
+      columns: [t.workspaceId, t.registeredByMemberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
+    check("recurrence_rules_amount_check", sql`${t.amountMinor} > 0`),
+    check("recurrence_rules_day_check", sql`${t.dueDay} between 1 and 31`),
+    check(
+      "recurrence_rules_months_check",
+      sql`extract(day from ${t.startMonth}) = 1 and (${t.endMonth} is null or (extract(day from ${t.endMonth}) = 1 and ${t.endMonth} >= ${t.startMonth}))`,
+    ),
+    check(
+      "recurrence_rules_owner_check",
+      sql`(${t.ownership} = 'individual') = (${t.ownerMemberId} is not null)`,
+    ),
+  ],
+);
+
+// O previsto de um mês para uma regra (F3-11). Uma linha por regra e mês, para gerar
+// duas vezes nunca duplicar. Status: planned (a pagar), paid (virou gasto, ligado em
+// transaction_id) ou skipped (a pessoa pulou este mês).
+export const plannedBills = pgTable(
+  "planned_bills",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    ruleId: uuid("rule_id").notNull(),
+    month: date("month", { mode: "string" }).notNull(),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    amountMinor: money("amount_minor"),
+    status: text("status").notNull().default("planned"),
+    transactionId: uuid("transaction_id"),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("planned_bills_workspace_id_key").on(t.workspaceId, t.id),
+    unique("planned_bills_rule_month_key").on(t.workspaceId, t.ruleId, t.month),
+    index("planned_bills_month_idx").on(t.workspaceId, t.month),
+    foreignKey({
+      name: "planned_bills_rule_fk",
+      columns: [t.workspaceId, t.ruleId],
+      foreignColumns: [recurrenceRules.workspaceId, recurrenceRules.id],
+    }),
+    foreignKey({
+      name: "planned_bills_transaction_fk",
+      columns: [t.workspaceId, t.transactionId],
+      foreignColumns: [transactions.workspaceId, transactions.id],
+    }),
+    check("planned_bills_amount_check", sql`${t.amountMinor} > 0`),
+    check("planned_bills_month_check", sql`extract(day from ${t.month}) = 1`),
+    check(
+      "planned_bills_status_check",
+      sql`${t.status} in ('planned', 'paid', 'skipped') and ((${t.status} = 'paid') = (${t.transactionId} is not null))`,
     ),
   ],
 );

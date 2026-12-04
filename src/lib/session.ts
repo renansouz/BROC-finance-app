@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { withUser } from "@/db/with-user";
 import { withWorkspace } from "@/db/with-workspace";
+import { ensureBillsIn, getBill, listBills } from "@/domain/bills/service";
 import { listStatements } from "@/domain/credit/statements";
 import { getExpense, listMonth } from "@/domain/expenses/service";
 import {
@@ -11,9 +12,13 @@ import {
   listPeople,
   onboardingStep,
 } from "@/domain/households/service";
-import { listMyPaymentMethods } from "@/domain/payments/service";
+import {
+  listMyPaymentMethods,
+  listPaymentMethods,
+} from "@/domain/payments/service";
+import { monthSummary } from "@/domain/reports/month";
 import { getAuth } from "@/lib/auth-server";
-import { toCalendarDate } from "@/lib/dates";
+import { addMonths, toCalendarDate } from "@/lib/dates";
 
 export type CurrentUser = { id: string; name: string };
 
@@ -79,5 +84,46 @@ export function expenseToEdit(house: House, id: string) {
 export function statementsFrom(house: House, fromDate: string) {
   return withWorkspace(getDb(), house.workspaceId, (tx) =>
     listStatements(tx, fromDate),
+  );
+}
+
+// Contas de onde sai o dinheiro de um pagamento: corrente e dinheiro, uma por conta.
+export function payingAccounts(house: House) {
+  return withWorkspace(getDb(), house.workspaceId, async (tx) => {
+    const all = await listPaymentMethods(tx);
+    const seen = new Map<string, string>();
+    for (const m of all) {
+      if (
+        (m.accountType === "checking" || m.accountType === "cash") &&
+        !seen.has(m.accountId)
+      )
+        seen.set(m.accountId, m.name);
+    }
+    return [...seen].map(([accountId, name]) => ({ accountId, name }));
+  });
+}
+
+// Previsto do mês atual e do seguinte; gera o que falta antes de ler (idempotente).
+export function billsFor(house: House, today: string) {
+  const first = today.slice(0, 7);
+  const next = addMonths(`${first}-01`, 1).slice(0, 7);
+  return withWorkspace(getDb(), house.workspaceId, async (tx) => {
+    await ensureBillsIn(tx, house.workspaceId, today);
+    return {
+      current: await listBills(tx, first),
+      next: await listBills(tx, next),
+    };
+  });
+}
+
+export function billToEdit(house: House, id: string) {
+  return withWorkspace(getDb(), house.workspaceId, (tx) =>
+    getBill(tx, house.memberId, id),
+  );
+}
+
+export function summaryOf(house: House, month: string) {
+  return withWorkspace(getDb(), house.workspaceId, (tx) =>
+    monthSummary(tx, month),
   );
 }

@@ -65,14 +65,16 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
-  const { anotado, atualizado, excluido } = await searchParams;
+  const { anotado, atualizado, excluido, estornado } = await searchParams;
   const notice = anotado
     ? m.expense.saved
     : atualizado
       ? m.expense.updated
       : excluido
         ? m.expense.deleted
-        : null;
+        : estornado
+          ? m.expense.refunded
+          : null;
   const today = todayIn(house);
   const month = today.slice(0, 7);
   const { items, totalMinor } = await monthOf(house, month);
@@ -109,12 +111,26 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         </p>
       ) : null}
 
-      <Link
-        href="/app/faturas"
-        className="mb-4 inline-flex min-h-11 items-center self-start rounded-full px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
-      >
-        {m.statements.link}
-      </Link>
+      <nav aria-label={m.app.shortcuts} className="-mx-3 mb-3 flex flex-wrap">
+        <Link
+          href="/app/resumo"
+          className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+        >
+          {m.summary.link}
+        </Link>
+        <Link
+          href="/app/contas"
+          className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+        >
+          {m.bills.link}
+        </Link>
+        <Link
+          href="/app/faturas"
+          className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+        >
+          {m.statements.link}
+        </Link>
+      </nav>
 
       {notice ? (
         <p
@@ -165,7 +181,8 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
               <ul className="divide-y divide-line overflow-hidden rounded-2xl border-2 border-line bg-surface">
                 {rows.map((r) => (
                   <li key={r.id}>
-                    {r.registeredByMemberId === house.memberId ? (
+                    {r.kind === "expense" &&
+                    r.registeredByMemberId === house.memberId ? (
                       <Link
                         href={`/app/gasto/${r.id}`}
                         aria-label={`${m.expense.edit}: ${r.description ?? categoryLabel(r.categoryKey, r.categoryName)}, ${money(r.amountMinor)}`}
@@ -203,6 +220,7 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
                       <div className="flex items-center gap-3 px-4 py-3">
                         <div className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate text-base font-semibold text-ink">
+                            {r.kind === "refund" ? `${m.month.refund}: ` : ""}
                             {r.description ??
                               categoryLabel(r.categoryKey, r.categoryName)}
                           </span>
@@ -223,7 +241,9 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
                           </span>
                         </div>
                         <span className="shrink-0 font-semibold text-ink tabular-nums">
-                          {money(r.amountMinor)}
+                          {r.kind === "refund"
+                            ? `−${money(r.amountMinor)}`
+                            : money(r.amountMinor)}
                         </span>
                       </div>
                     )}

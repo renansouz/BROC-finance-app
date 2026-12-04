@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ExpenseForm } from "@/app/app/lancar/form";
@@ -13,6 +14,7 @@ import {
   requireUser,
   todayIn,
 } from "@/lib/session";
+import { RefundCard } from "./refund";
 
 export const metadata: Metadata = {
   title: getMessages().expense.editTitle,
@@ -54,48 +56,71 @@ async function Gate({ params }: Pick<PageProps<"/app/gasto/[id]">, "params">) {
   const data = await expenseFormData(house);
   const m = getMessages();
   const others = data.people.filter((p) => p.memberId !== house.memberId);
+  if (expense.refunded) {
+    return (
+      <div className="mt-6 flex flex-col gap-3">
+        <p className="rounded-2xl border-2 border-line bg-surface px-5 py-4 text-base text-muted">
+          {m.expense.refundDone}
+        </p>
+        <Link
+          href="/app"
+          className="inline-flex min-h-11 items-center self-start rounded-full px-3 text-sm font-semibold text-primary hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+        >
+          {m.statements.back}
+        </Link>
+      </div>
+    );
+  }
   return (
-    <ExpenseForm
-      // O Next guarda a tela anterior ao navegar. Sem esta chave, reabrir o mesmo
-      // gasto depois de editar mostrava os valores velhos (achado no teste de
-      // navegador): a chave muda com os dados e o formulário nasce de novo.
-      key={JSON.stringify(expense)}
-      today={todayIn(house)}
-      methods={data.methods.map((x) => ({
-        value: x.instrumentId,
-        label: x.name,
-        credit: x.instrumentType === "credit_card",
-      }))}
-      categories={data.categories.map((c) => ({
-        value: c.id,
-        label: c.systemKey
-          ? m.categories[c.systemKey as keyof typeof m.categories]
-          : (c.name ?? ""),
-      }))}
-      belongsTo={
-        house.kind === "family"
-          ? [
-              { value: "shared", label: m.expense.shared },
-              { value: "me", label: m.expense.mine },
-              ...others.map((p) => ({
-                value: p.memberId,
-                label: firstName(p.displayName),
-              })),
-            ]
-          : null
-      }
-      copy={m.expense}
-      errors={m.errors}
-      initial={{
-        id: expense.id,
-        amount: (expense.amountMinor / 100).toFixed(2).replace(".", ","),
-        categoryId: expense.categoryId ?? "",
-        instrumentId: expense.instrumentId ?? "",
-        belongsTo: expense.belongsTo,
-        purchaseDate: expense.purchaseDate,
-        description: expense.description ?? "",
-        installments: String(expense.installments),
-      }}
-    />
+    <>
+      <ExpenseForm
+        // O Next guarda a tela anterior ao navegar. Sem esta chave, reabrir o mesmo
+        // gasto depois de editar mostrava os valores velhos (achado no teste de
+        // navegador): a chave muda com os dados e o formulário nasce de novo.
+        key={JSON.stringify(expense)}
+        today={todayIn(house)}
+        methods={data.methods.map((x) => ({
+          value: x.instrumentId,
+          label: x.name,
+          credit: x.instrumentType === "credit_card",
+        }))}
+        categories={data.categories.map((c) => ({
+          value: c.id,
+          label: c.systemKey
+            ? m.categories[c.systemKey as keyof typeof m.categories]
+            : (c.name ?? ""),
+        }))}
+        belongsTo={
+          house.kind === "family"
+            ? [
+                { value: "shared", label: m.expense.shared },
+                { value: "me", label: m.expense.mine },
+                ...others.map((p) => ({
+                  value: p.memberId,
+                  label: firstName(p.displayName),
+                })),
+              ]
+            : null
+        }
+        copy={m.expense}
+        errors={m.errors}
+        initial={{
+          id: expense.id,
+          amount: (expense.amountMinor / 100).toFixed(2).replace(".", ","),
+          categoryId: expense.categoryId ?? "",
+          instrumentId: expense.instrumentId ?? "",
+          belongsTo: expense.belongsTo,
+          purchaseDate: expense.purchaseDate,
+          description: expense.description ?? "",
+          installments: String(expense.installments),
+        }}
+      />
+      <RefundCard
+        id={expense.id}
+        today={todayIn(house)}
+        copy={m.expense}
+        errors={m.errors}
+      />
+    </>
   );
 }
