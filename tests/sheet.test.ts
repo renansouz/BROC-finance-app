@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import {
+  checkRows,
+  type RawRow,
+  readSheet,
+  SHEET_HEADER,
+  SHEET_MAX_ROWS,
+} from "@/domain/imports/sheet";
+
+const H = SHEET_HEADER.join(";");
+const ok = (text: string) => {
+  const r = readSheet(text);
+  if (!r.ok) throw new Error(`esperava aceitar: ${r.error}`);
+  return r.rows;
+};
+
+describe("readSheet: o padrão do BROC", () => {
+  it("o cabeçalho é Data;Categoria;Pessoa;Descrição;Valor;Meio", () => {
+    expect(H).toBe("Data;Categoria;Pessoa;Descrição;Valor;Meio");
+  });
+
+  it("lê linhas com ponto e vírgula, com e sem BOM e com CRLF", () => {
+    const text = `﻿${H}\r\n05/12/2026;Alimentação;Nós;Mercado;120,50;Pix Renan\r\n`;
+    expect(ok(text)).toEqual([
+      {
+        line: 2,
+        date: "05/12/2026",
+        category: "Alimentação",
+        person: "Nós",
+        description: "Mercado",
+        amount: "120,50",
+        method: "Pix Renan",
+      },
+    ]);
+  });
+
+  it("aceita vírgula como separador (planilha exportada do Google)", () => {
+    const text = `${H.replaceAll(";", ",")}\n05/12/2026,Moradia,Nós,"Aluguel, dezembro","1.500,00",Pix Renan`;
+    expect(ok(text)[0]).toMatchObject({
+      description: "Aluguel, dezembro",
+      amount: "1.500,00",
+    });
+  });
+
+  it("aspas duplas dentro do campo e linhas em branco", () => {
+    const text = `${H}\n\n05/12/2026;Lazer;Nós;"Pizza ""da casa""";50,00;Pix Renan\n\n`;
+    const rows = ok(text);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.description).toBe('Pizza "da casa"');
+    expect(rows[0]?.line).toBe(3);
+  });
+
+  it.each([
+    ["vazio", "", "empty"],
+    ["só cabeçalho", H, "empty"],
+    [
+      "colunas fora de ordem",
+      "Categoria;Data;Pessoa;Descrição;Valor;Meio\n1;2;3;4;5;6",
+      "header",
+    ],
+    [
+      "coluna faltando",
+      "Data;Categoria;Pessoa;Descrição;Valor\n1;2;3;4;5",
+      "header",
+    ],
+    ["coluna a mais", `${H};Extra\n1;2;3;4;5;6;7`, "header"],
+    [
+      "nome da coluna diferente",
+      `${H.replace("Valor", "Preço")}\n1;2;3;4;5;6`,
+      "header",
+    ],
+    ["planilha do Excel (binário)", "PK\u0003\u0004binário", "header"],
+  ])("recusa: %s", (_n, text, error) => {
+    expect(readSheet(text)).toEqual({ ok: false, error });
+  });
+
+  it("recusa linha com número de colunas errado, apontando a linha", () => {
+    expect(readSheet(`${H}\n05/12/2026;Lazer;Nós;Cinema;50,00`)).toEqual({
+      ok: false,
+      error: "columns",
+      line: 2,
+    });
+  });
+
+  it("recusa aspas que não fecham", () => {
+    expect(readSheet(`${H}\n05/12/2026;Lazer;Nós;"Cinema;50,00;Pix`)).toEqual({
+      ok: false,
+      error: "quote",
+      line: 2,
+    });
+  });
+
+  it("recusa arquivo com linhas demais", () => {
+    const body = Array(SHEET_MAX_ROWS + 1)
+      .fill("05/12/2026;Lazer;Nós;x;1,00;Pix Renan")
+      .join("\n");
+    expect(readSheet(`${H}\n${body}`)).toEqual({
+      ok: false,
+      error: "too_many_rows",
+    });
+  });
+});
+
+const ctx = {
+  family: true,
+  me: "m-renan",
+  categories: new Map([
+    ["alimentacao", "c-food"],
+    ["lazer", "c-fun"],
+  ]),
+  people: new Map([
+    ["renan", "m-renan"],
+    ["nicole", "m-nicole"],
+  ]),
+  methods: new Map([
+    ["pix renan", "i-pix"],
+    ["vr renan", "i-vr"],
+  ]),
+};
+const row = (over: Partial<RawRow> = {}): RawRow => ({
+  line: 2,
+  date: "05/12/2026",
+  category: "Alimentação",
+  person: "Nós",
+  description: "Mercado",
+  amount: "120,50",
+  method: "Pix Renan",
+  ...over,
+});
+
+describe("checkRows: cada linha confere com a casa", () => {
+  it("converte data, valor, categoria, pessoa e meio", () => {
+    const r = checkRows([row()], ctx);
+    expect(r).toEqual({
+      ok: true,
+      items: [
+        {
+          line: 2,
+          purchaseDate: "2026-12-05",
+          amountMinor: 12_050,
+          categoryId: "c-food",
+          belongsTo: "shared",
+          instrumentId: "i-pix",
+          description: "Mercado",
+        },
+      ],
+    });
+  });
+
+  it("aceita data AAAA-MM-DD, categoria sem acento/maiúscula e a própria pessoa como 'me'", () => {
+    const r = checkRows(
+      [row({ date: "2026-12-05", category: " ALIMENTACAO ", person: "renan" })],
+      ctx,
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      items: [{ purchaseDate: "2026-12-05", belongsTo: "me" }],
+    });
+  });
+
+  it("outra pessoa da casa vira o id dela", () => {
+    const r = checkRows([row({ person: "Nicole" })], ctx);
+    expect(r).toMatchObject({ ok: true, items: [{ belongsTo: "m-nicole" }] });
+  });
+
+  it.each([
+    ["date", { date: "31/02/2026" }, "date"],
+    ["date", { date: "2026/12/05" }, "date"],
+    ["date", { date: "" }, "date"],
+    ["category", { category: "Inventada" }, "category"],
+    ["person", { person: "Fulano" }, "person"],
+    ["amount", { amount: "abc" }, "amount"],
+    ["amount", { amount: "0,00" }, "amount"],
+    ["amount", { amount: "-5,00" }, "amount"],
+    ["method", { method: "Cartão Que Não Existe" }, "method"],
+    ["description", { description: "x".repeat(141) }, "description"],
+  ])("recusa %s inválido", (field, over, f) => {
+    const r = checkRows([row(over)], ctx);
+    expect(r).toMatchObject({ ok: false, errors: [{ line: 2, field: f }] });
+    expect(field).toBe(f);
+  });
+
+  it("'Nós' só vale em casa de família", () => {
+    const r = checkRows([row()], { ...ctx, family: false });
+    expect(r).toMatchObject({ ok: false, errors: [{ field: "person" }] });
+  });
+
+  it("junta os erros de todas as linhas, não só o primeiro", () => {
+    const r = checkRows(
+      [
+        row({ line: 2, date: "x" }),
+        row({ line: 3 }),
+        row({ line: 4, amount: "" }),
+      ],
+      ctx,
+    );
+    expect(r).toMatchObject({
+      ok: false,
+      errors: [
+        { line: 2, field: "date" },
+        { line: 4, field: "amount" },
+      ],
+    });
+  });
+});

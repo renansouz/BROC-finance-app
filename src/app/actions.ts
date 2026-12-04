@@ -6,6 +6,11 @@ import { redirect } from "next/navigation";
 import { validate } from "uuid";
 import { getDb } from "@/db/client";
 import {
+  BenefitError,
+  deleteBenefitCredit,
+  recordBenefitCredit,
+} from "@/domain/benefits/service";
+import {
   BillError,
   createBill,
   deleteBill,
@@ -28,7 +33,10 @@ import {
   addPeople,
   createFirstHouse,
   onboardingStep,
+  renameMember,
 } from "@/domain/households/service";
+import { ImportError, importSheet, undoImport } from "@/domain/imports/service";
+import { SHEET_MAX_BYTES } from "@/domain/imports/sheet";
 import {
   acceptInvite,
   createInvite,
@@ -36,17 +44,19 @@ import {
 } from "@/domain/invites/service";
 import { LedgerError } from "@/domain/ledger/service";
 import { createPaymentMethods } from "@/domain/payments/service";
-import type { ErrorCode } from "@/i18n";
+import { type ErrorCode, getMessages } from "@/i18n";
 import { parseAuthEnv } from "@/lib/auth-config";
 import { getAuth } from "@/lib/auth-server";
 import { isValidCalendarDate, toCalendarDate } from "@/lib/dates";
 import {
   afterSignUpPath,
+  parseBenefitCredit,
   parseBill,
   parseBillPayment,
   parseExpense,
   parsePayment,
   parsePeople,
+  parseProfile,
   parseSignIn,
   parseSignUp,
   parseStart,
@@ -556,4 +566,138 @@ export async function skipBillAction(form: FormData) {
     if (!(err instanceof BillError)) logUnexpected("pular-conta-fixa", err);
   }
   redirect("/app/contas");
+}
+
+// Recarga do VR. Quem recarrega vem da sessão; o VR precisa ser dela.
+export async function benefitCreditAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const parsed = parseBenefitCredit(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await recordBenefitCredit(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      {
+        instrumentId: parsed.data.instrumentId,
+        amountMinor: parsed.data.amountMinor,
+        date: parsed.data.date,
+        key: parsed.data.key,
+      },
+    );
+  } catch (err) {
+    const values = Object.fromEntries(
+      [...form.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]),
+    );
+    if (err instanceof BenefitError)
+      return { fieldErrors: { instrumentId: "vr.invalid" }, values };
+    logUnexpected("recarga-vr", err);
+    return { formError: "system", values };
+  }
+  redirect("/app/vr?recarga=1");
+}
+
+export async function undoBenefitCreditAction(form: FormData) {
+  const house = await sessionHouse("done");
+  try {
+    await deleteBenefitCredit(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      form.get("id")?.toString() ?? "",
+    );
+  } catch (err) {
+    if (!(err instanceof BenefitError)) logUnexpected("desfazer-recarga", err);
+    redirect("/app/vr");
+  }
+  redirect("/app/vr?desfeita=1");
+}
+
+// Perfil: nome e foto. Quem muda vem da sessão. O nome vale na casa e na conta de login.
+export async function updateProfileAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const parsed = parseProfile(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    const h = await headers();
+    const body: { name: string; image?: string | null } = {
+      name: parsed.data.name,
+    };
+    if (parsed.data.avatar === "remove") body.image = null;
+    else if (parsed.data.avatar !== "keep") body.image = parsed.data.avatar;
+    await getAuth().api.updateUser({ headers: h, body });
+    await renameMember(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      parsed.data.name,
+    );
+  } catch (err) {
+    logUnexpected("perfil", err);
+    return { formError: "system", values: { name: parsed.data.name } };
+  }
+  redirect("/app/conta?salvo=1");
+}
+
+export type ImportState = {
+  formError?: ErrorCode;
+  sheetError?: "empty" | "header" | "columns" | "quote" | "too_many_rows";
+  line?: number;
+  rules?: boolean;
+  duplicate?: boolean;
+  rowErrors?: { line: number; field: string }[];
+};
+
+// Importar a planilha. Quem importa e a casa vêm da sessão; o arquivo só traz as linhas.
+export async function importSheetAction(
+  _: ImportState,
+  form: FormData,
+): Promise<ImportState> {
+  const house = await sessionHouse("done");
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0)
+    return { formError: "sheet.noFile" };
+  if (file.size > SHEET_MAX_BYTES) return { formError: "sheet.tooBig" };
+  let result: Awaited<ReturnType<typeof importSheet>>;
+  try {
+    result = await importSheet(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      {
+        text: await file.text(),
+        family: house.kind === "family",
+        categoryLabels: getMessages().categories,
+      },
+    );
+  } catch (err) {
+    logUnexpected("importar", err);
+    return { formError: "system" };
+  }
+  if (result.ok) redirect(`/app/importar?ok=${result.imported}`);
+  if (result.reason === "sheet")
+    return { sheetError: result.error, line: result.line };
+  if (result.reason === "rows") return { rowErrors: result.errors };
+  if (result.reason === "rules") return { rules: true, line: result.line };
+  return { duplicate: true };
+}
+
+export async function undoImportAction(form: FormData) {
+  const house = await sessionHouse("done");
+  try {
+    await undoImport(
+      getDb(),
+      { workspaceId: house.workspaceId, memberId: house.memberId },
+      form.get("id")?.toString() ?? "",
+    );
+  } catch (err) {
+    if (!(err instanceof ImportError))
+      logUnexpected("desfazer-importacao", err);
+    redirect("/app/importar");
+  }
+  redirect("/app/importar?desfeita=1");
 }

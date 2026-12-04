@@ -8,6 +8,7 @@ import {
   integer,
   pgTable,
   text,
+  timestamp,
   unique,
   uniqueIndex,
   uuid,
@@ -85,6 +86,7 @@ export const transactions = pgTable(
     reversesId: uuid("reverses_id"),
     idempotencyKey: text("idempotency_key"),
     historical: boolean("historical").notNull().default(false),
+    importBatchId: uuid("import_batch_id"),
     ...softDelete(),
     ...auditColumns(),
   },
@@ -118,6 +120,12 @@ export const transactions = pgTable(
       columns: [t.workspaceId, t.ownerMemberId],
       foreignColumns: [members.workspaceId, members.id],
     }),
+    foreignKey({
+      name: "transactions_import_batch_fk",
+      columns: [t.workspaceId, t.importBatchId],
+      foreignColumns: [importBatches.workspaceId, importBatches.id],
+    }),
+    index("transactions_import_batch_idx").on(t.workspaceId, t.importBatchId),
     foreignKey({
       name: "transactions_category_fk",
       columns: [t.workspaceId, t.categoryId],
@@ -340,5 +348,34 @@ export const plannedBills = pgTable(
       "planned_bills_status_check",
       sql`${t.status} in ('planned', 'paid', 'skipped') and ((${t.status} = 'paid') = (${t.transactionId} is not null))`,
     ),
+  ],
+);
+
+// Lote de importação da planilha (E10): tudo o que veio de um arquivo fica junto, para
+// desfazer de uma vez. O hash do conteúdo impede subir o mesmo arquivo duas vezes
+// (vale enquanto o lote não for desfeito).
+export const importBatches = pgTable(
+  "import_batches",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    createdByMemberId: uuid("created_by_member_id").notNull(),
+    fileHash: text("file_hash").notNull(),
+    rowCount: integer("row_count").notNull(),
+    totalMinor: money("total_minor"),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("import_batches_workspace_id_key").on(t.workspaceId, t.id),
+    uniqueIndex("import_batches_file_key")
+      .on(t.workspaceId, t.fileHash)
+      .where(sql`${t.undoneAt} is null`),
+    check("import_batches_rows_check", sql`${t.rowCount} > 0`),
+    foreignKey({
+      name: "import_batches_created_by_fk",
+      columns: [t.workspaceId, t.createdByMemberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
   ],
 );

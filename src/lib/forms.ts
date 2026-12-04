@@ -447,3 +447,68 @@ export function parseBillPayment(
     },
   };
 }
+
+export type BenefitCreditData = {
+  instrumentId: string;
+  amountMinor: number;
+  date: string;
+  key: string;
+};
+type BenefitCreditField = "amount" | "date" | "instrumentId";
+
+// Recarga do VR: valor no formato do Brasil, data e qual VR.
+export function parseBenefitCredit(
+  form: FormData,
+): FormResult<BenefitCreditData, BenefitCreditField> {
+  const raw = {
+    instrumentId: text(form, "instrumentId"),
+    amount: text(form, "amount"),
+    date: text(form, "date"),
+    key: text(form, "key"),
+  };
+  const fieldErrors: Partial<Record<BenefitCreditField, ErrorCode>> = {};
+  const money = parseMoneyInput(raw.amount);
+  if (!money.ok || money.cents <= 0) fieldErrors.amount = "vr.amount";
+  if (!isValidCalendarDate(raw.date)) fieldErrors.date = "vr.date";
+  if (!validate(raw.instrumentId) || !validate(raw.key))
+    fieldErrors.instrumentId = "vr.invalid";
+  if (Object.keys(fieldErrors).length > 0 || !money.ok) {
+    return { ok: false, fieldErrors, values: raw };
+  }
+  return {
+    ok: true,
+    data: {
+      instrumentId: raw.instrumentId,
+      amountMinor: money.cents,
+      date: raw.date,
+      key: raw.key,
+    },
+  };
+}
+
+// Foto do perfil: o navegador reduz a imagem antes de enviar. Aqui só aceito PNG, JPEG
+// ou WebP em data URL e de tamanho pequeno. SVG fica de fora porque pode carregar script.
+export const MAX_AVATAR_CHARS = 60_000;
+const avatarPattern = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+
+export type ProfileData = { name: string; avatar: string };
+type ProfileField = "name" | "avatar";
+
+// avatar: "keep" mantém, "remove" tira, ou a foto nova em data URL.
+export function parseProfile(
+  form: FormData,
+): FormResult<ProfileData, ProfileField> {
+  const name = text(form, "name").trim().replace(/\s+/g, " ");
+  const avatar = text(form, "avatar");
+  const fieldErrors: Partial<Record<ProfileField, ErrorCode>> = {};
+  if (name.length < 1 || name.length > 60) fieldErrors.name = "profile.name";
+  const photo = avatar !== "keep" && avatar !== "remove";
+  if (
+    photo &&
+    (avatar.length > MAX_AVATAR_CHARS || !avatarPattern.test(avatar))
+  )
+    fieldErrors.avatar = "profile.avatar";
+  if (Object.keys(fieldErrors).length > 0)
+    return { ok: false, fieldErrors, values: { name } };
+  return { ok: true, data: { name, avatar } };
+}

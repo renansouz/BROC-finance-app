@@ -240,3 +240,27 @@ export async function onboardingStep(
   if (methods === 0) return { step: "payment", house };
   return { step: "done", house };
 }
+
+const personName = z.string().trim().min(1).max(60);
+
+// A pessoa troca o próprio nome. Muda o nome na casa e no portador dela; a foto e o
+// nome da conta de login ficam com o Better Auth (ver a ação do perfil).
+export async function renameMember(
+  db: Db,
+  actor: { workspaceId: string; memberId: string },
+  rawName: string,
+) {
+  const name = personName.parse(rawName);
+  await withWorkspace(db, actor.workspaceId, async (tx) => {
+    await tx
+      .update(members)
+      .set({ displayName: name })
+      .where(and(eq(members.id, actor.memberId), isNull(members.deletedAt)));
+    await tx
+      .update(holders)
+      .set({ name })
+      .where(
+        and(eq(holders.memberId, actor.memberId), isNull(holders.deletedAt)),
+      );
+  });
+}

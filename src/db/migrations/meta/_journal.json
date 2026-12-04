@@ -92,6 +92,13 @@
       "when": 1796389986754,
       "tag": "0012_recurring_bills",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796391304022,
+      "tag": "0013_import_batches",
+      "breakpoints": true
     }
   ]
 }

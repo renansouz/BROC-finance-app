@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { withUser } from "@/db/with-user";
 import { withWorkspace } from "@/db/with-workspace";
+import { listBenefitCredits, listMyBenefits } from "@/domain/benefits/service";
 import { ensureBillsIn, getBill, listBills } from "@/domain/bills/service";
 import { listStatements } from "@/domain/credit/statements";
 import { getExpense, listMonth } from "@/domain/expenses/service";
@@ -12,6 +13,7 @@ import {
   listPeople,
   onboardingStep,
 } from "@/domain/households/service";
+import { listImports } from "@/domain/imports/service";
 import {
   listMyPaymentMethods,
   listPaymentMethods,
@@ -20,7 +22,11 @@ import { monthSummary } from "@/domain/reports/month";
 import { getAuth } from "@/lib/auth-server";
 import { addMonths, toCalendarDate } from "@/lib/dates";
 
-export type CurrentUser = { id: string; name: string };
+export type CurrentUser = {
+  id: string;
+  name: string;
+  image: string | null;
+};
 
 // A sessão de verdade, conferida no banco. O primeiro await é sempre headers():
 // assim o Next sabe que a página é dinâmica antes de getAuth() ler o segredo (S-62).
@@ -28,7 +34,11 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const h = await headers();
   const session = await getAuth().api.getSession({ headers: h });
   if (!session) return null;
-  return { id: session.user.id, name: session.user.name };
+  return {
+    id: session.user.id,
+    name: session.user.name,
+    image: session.user.image ?? null,
+  };
 }
 
 export async function requireUser(): Promise<CurrentUser> {
@@ -126,4 +136,20 @@ export function summaryOf(house: House, month: string) {
   return withWorkspace(getDb(), house.workspaceId, (tx) =>
     monthSummary(tx, month),
   );
+}
+
+// Os VRs da pessoa e as últimas recargas. Vazio quando ela não tem VR.
+export function benefitsOf(house: House) {
+  return withWorkspace(getDb(), house.workspaceId, async (tx) => ({
+    benefits: await listMyBenefits(tx, house.memberId),
+    credits: await listBenefitCredits(tx, house.memberId),
+  }));
+}
+
+// Importações ainda valendo e os nomes dos meios da pessoa (para o modelo da planilha).
+export function importsOf(house: House) {
+  return withWorkspace(getDb(), house.workspaceId, async (tx) => ({
+    batches: await listImports(tx, house.memberId),
+    methods: await listMyPaymentMethods(tx, house.memberId),
+  }));
 }

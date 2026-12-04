@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { signOutAction } from "@/app/actions";
+import { Avatar } from "@/components/avatar";
 import { Mascot } from "@/components/mascot";
 import { buttonClass } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
@@ -11,8 +11,10 @@ import { dayLabel, monthName } from "@/lib/day-label";
 import { formatMoney } from "@/lib/money";
 import { stepPath } from "@/lib/onboarding";
 import {
+  benefitsOf,
   currentStep,
   firstName,
+  getCurrentUser,
   monthOf,
   peopleOf,
   requireUser,
@@ -32,14 +34,7 @@ export default function AppHome({ searchParams }: PageProps<"/app">) {
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <header className="flex min-h-12 items-center justify-between">
           <Wordmark className="text-2xl text-ink" />
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              className="min-h-11 rounded-full px-4 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-brand-leaf"
-            >
-              {m.common.signOut}
-            </button>
-          </form>
+          <AccountLink />
         </header>
         <Suspense
           fallback={
@@ -79,6 +74,7 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
   const month = today.slice(0, 7);
   const { items, totalMinor } = await monthOf(house, month);
   const family = house.kind === "family";
+  const hasBenefit = (await benefitsOf(house)).benefits.length > 0;
   const waiting = family
     ? (await peopleOf(house.workspaceId)).some((p) => !p.hasLogin)
     : false;
@@ -130,6 +126,14 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         >
           {m.statements.link}
         </Link>
+        {hasBenefit ? (
+          <Link
+            href="/app/vr"
+            className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+          >
+            {m.vr.link}
+          </Link>
+        ) : null}
       </nav>
 
       {notice ? (
@@ -261,5 +265,29 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         </Link>
       </div>
     </>
+  );
+}
+
+// O botão do topo é a conta da pessoa (foto ou inicial). Chega junto com a sessão.
+function AccountLink() {
+  const m = getMessages();
+  return (
+    <Suspense fallback={<span className="size-11" aria-hidden="true" />}>
+      <AccountLinkInner label={m.account.open} />
+    </Suspense>
+  );
+}
+
+async function AccountLinkInner({ label }: { label: string }) {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  return (
+    <Link
+      href="/app/conta"
+      aria-label={label}
+      className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-3 focus-visible:outline-brand-leaf"
+    >
+      <Avatar name={user.name} image={user.image} size={40} />
+    </Link>
   );
 }
