@@ -78,7 +78,8 @@ export const holders = pgTable(
   ],
 );
 
-// O aceite do convite (busca por token sem casa definida) é desenhado na F5-07.
+// Convite por link (S-79): liga um login à pessoa que já existe na casa sem login
+// (S-75). Só o hash do token fica no banco; vale uma vez e expira.
 export const invites = pgTable(
   "invites",
   {
@@ -86,11 +87,21 @@ export const invites = pgTable(
     workspaceId: workspaceId(),
     tokenHash: text("token_hash").notNull().unique(),
     createdByMemberId: uuid("created_by_member_id").notNull(),
+    memberId: uuid("member_id").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedByUserId: uuid("accepted_by_user_id").references(
+      () => authUsers.id,
+      { onDelete: "restrict" },
+    ),
     ...auditColumns(),
   },
   (t) => [
+    foreignKey({
+      name: "invites_member_fk",
+      columns: [t.workspaceId, t.memberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
     foreignKey({
       name: "invites_creator_fk",
       columns: [t.workspaceId, t.createdByMemberId],
