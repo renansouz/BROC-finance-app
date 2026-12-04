@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { validate } from "uuid";
 import { z } from "zod";
 import { holders, members, workspaces } from "@/db/schema";
@@ -20,25 +20,65 @@ export async function createHouse(db: Db, userId: string, raw: unknown) {
   }
   const input = createHouseInput.parse(raw);
   const workspaceId = newId();
+  return withWorkspace(db, workspaceId, (tx) =>
+    insertHouse(tx, workspaceId, userId, input),
+  );
+}
+
+type HouseInput = z.infer<typeof createHouseInput>;
+
+// Grava casa, dono e portador. Quem chama já abriu a transação com app.workspace_id.
+async function insertHouse(
+  tx: Tx,
+  workspaceId: string,
+  userId: string,
+  input: HouseInput,
+) {
   const memberId = newId();
   const holderId = newId();
-  await withWorkspace(db, workspaceId, async (tx) => {
-    await tx.insert(workspaces).values({ id: workspaceId, name: input.name });
-    await tx.insert(members).values({
-      id: memberId,
-      workspaceId,
-      userId,
-      role: "owner",
-      displayName: input.displayName,
-    });
-    await tx.insert(holders).values({
-      id: holderId,
-      workspaceId,
-      memberId,
-      name: input.displayName,
-    });
+  await tx.insert(workspaces).values({ id: workspaceId, name: input.name });
+  await tx.insert(members).values({
+    id: memberId,
+    workspaceId,
+    userId,
+    role: "owner",
+    displayName: input.displayName,
+  });
+  await tx.insert(holders).values({
+    id: holderId,
+    workspaceId,
+    memberId,
+    name: input.displayName,
   });
   return { workspaceId, memberId, holderId };
+}
+
+// Cadastro: cria a casa só se a pessoa ainda não tem nenhuma. Clique duplo, duas abas
+// ou rede lenta reenviando o formulário caem na mesma casa. Uma trava de transação
+// por usuário (pg_advisory_xact_lock) faz a segunda chamada esperar a primeira
+// terminar; depois disso ela já enxerga a casa criada e não cria outra.
+export async function createFirstHouse(db: Db, userId: string, raw: unknown) {
+  if (!validate(userId)) {
+    throw new RangeError("createFirstHouse espera o id do usuário como UUID");
+  }
+  const input = createHouseInput.parse(raw);
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`set local role broc_app`);
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`,
+    );
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+    const [existing] = await listMyHouses(tx);
+    if (existing) {
+      return { workspaceId: existing.workspaceId, created: false as const };
+    }
+    const workspaceId = newId();
+    await tx.execute(
+      sql`select set_config('app.workspace_id', ${workspaceId}, true)`,
+    );
+    await insertHouse(tx, workspaceId, userId, input);
+    return { workspaceId, created: true as const };
+  });
 }
 
 // As casas ativas da pessoa que está em withUser, com o papel dela em cada uma.
