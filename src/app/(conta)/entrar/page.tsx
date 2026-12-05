@@ -3,15 +3,20 @@ import { GoogleButton } from "@/components/google-button";
 import { LanguageSwitch } from "@/components/language-switch";
 import { Loading } from "@/components/loading";
 import { Mascot } from "@/components/mascot";
+import { FormMessage } from "@/components/ui/form-message";
 import { pageMeta } from "@/i18n/meta";
 import { getLocale, getMessages } from "@/i18n/server";
+import { oauthErrorKey } from "@/lib/oauth-error";
 import { SignInForm } from "./form";
 
 export const generateMetadata = () =>
   pageMeta((m) => m.signIn.metaTitle, { index: true });
 
-async function Content() {
+async function Content({
+  searchParams,
+}: Pick<PageProps<"/entrar">, "searchParams">) {
   const m = await getMessages();
+  const errorKey = oauthErrorKey((await searchParams).error);
   return (
     <>
       <header className="flex items-end gap-3 pt-[clamp(0.75rem,4dvh,2rem)] pb-[clamp(0.75rem,3dvh,1.5rem)]">
@@ -26,6 +31,11 @@ async function Content() {
           {m.signIn.title}
         </h1>
       </header>
+      {errorKey ? (
+        <div className="pb-4">
+          <FormMessage>{m.social[errorKey]}</FormMessage>
+        </div>
+      ) : null}
       <Suspense fallback={null}>
         <GoogleButton />
       </Suspense>
@@ -35,10 +45,10 @@ async function Content() {
   );
 }
 
-export default function EntrarPage() {
+export default function EntrarPage({ searchParams }: PageProps<"/entrar">) {
   return (
     <Suspense fallback={<Loading />}>
-      <Content />
+      <Content searchParams={searchParams} />
     </Suspense>
   );
 }

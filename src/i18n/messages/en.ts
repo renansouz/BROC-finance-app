@@ -251,14 +251,17 @@ export const en: Messages = {
       benefitBalance: "Voucher balance",
       installment: "Installment {n} of {total}",
       us: "Us",
-      partnerA: "Nicole",
-      partnerB: "Renan",
+      partnerA: "Ana",
+      partnerB: "Leo",
       vsLast: "12% less than last month",
     },
   },
   social: {
     google: "Continue with Google",
     or: "or",
+    notLinked:
+      "An account with this email already exists, created with a password. Sign in with your email and password.",
+    failed: "Could not sign in with Google. Try again.",
   },
   signIn: {
     metaTitle: "Sign in | BROC.",

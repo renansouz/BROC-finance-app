@@ -247,14 +247,17 @@ export const ptBR = {
       benefitBalance: "Saldo do VR",
       installment: "Parcela {n} de {total}",
       us: "Nós",
-      partnerA: "Nicole",
-      partnerB: "Renan",
+      partnerA: "Ana",
+      partnerB: "Leo",
       vsLast: "12% a menos que no mês passado",
     },
   },
   social: {
     google: "Continuar com Google",
     or: "ou",
+    notLinked:
+      "Já existe uma conta com este e-mail, criada com senha. Entre com o e-mail e a senha.",
+    failed: "Não foi possível entrar com o Google. Tente de novo.",
   },
   signIn: {
     metaTitle: "Entrar | BROC.",
