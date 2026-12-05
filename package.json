@@ -13,7 +13,8 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:db",
     "test:db": "node --env-file=.env node_modules/vitest/vitest.mjs run --config vitest.db.config.mts --isolate",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file=.env src/db/migrate.mjs"
+    "db:migrate": "node --env-file=.env src/db/migrate.mjs",
+    "db:reset": "node --env-file=.env src/db/reset.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
