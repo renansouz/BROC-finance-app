@@ -229,6 +229,7 @@ export const ptBR = {
       madeBy: "Desenvolvido por",
       tagline: "Para saber para onde vai o seu dinheiro.",
       rights: "© 2026 BROC. Todos os direitos reservados.",
+      privacy: "Privacidade",
     },
     mock: {
       month: "Gastos do mês",
@@ -280,6 +281,55 @@ export const ptBR = {
     submit: "Criar conta",
     hasAccount: "Já tem conta?",
     signInLink: "Entrar",
+    privacyLead: "Ao criar a conta, você aceita a",
+    privacyLink: "política de privacidade",
+  },
+  privacy: {
+    metaTitle: "Privacidade | BROC.",
+    metaDescription:
+      "Que dados o BROC guarda, para quê, quem vê e como pedir a exclusão.",
+    title: "Privacidade",
+    updated: "Atualizada em 5 de dezembro de 2026.",
+    back: "Voltar ao início",
+    intro:
+      "O BROC guarda o mínimo para funcionar. Aqui está o que é, para quê e como você controla.",
+    who: {
+      h: "Quem é o responsável",
+      p: "O BROC é um projeto de Renan de Souza Silva, pessoa física. Ele é o responsável pelos dados tratados aqui, nos termos da Lei Geral de Proteção de Dados (LGPD).",
+    },
+    data: {
+      h: "O que guardamos",
+      p: "Da conta: nome, e-mail e senha (só o hash da senha, nunca a senha em si). Se você entra com o Google, recebemos o nome e o e-mail da sua conta Google. Do uso: os gastos que você anota (valor, data, categoria e descrição), os nomes dos seus meios de pagamento e os nomes das pessoas da casa. Não pedimos CPF nem dados de cartão, e o BROC não se conecta a bancos.",
+    },
+    purpose: {
+      h: "Para que usamos",
+      p: "Só para o app funcionar: entrar na conta, mostrar os seus gastos e somar o mês. Não vendemos dados, não há anúncios e o site não usa ferramentas de rastreamento de visitas. A base legal é a execução do serviço que você pediu ao criar a conta.",
+    },
+    sees: {
+      h: "Quem vê os seus dados",
+      p: "Os gastos aparecem para as pessoas da sua casa no BROC e para mais ninguém: cada casa fica separada no banco de dados. O responsável só acessa dados quando precisa manter o serviço ou atender um pedido seu. Dois prestadores fazem a hospedagem: a Vercel, para o app, e a Neon, para o banco de dados. O app e o banco rodam em São Paulo. Se você usa o login do Google, o Google também trata os seus dados, pela política dele.",
+    },
+    cookies: {
+      h: "Cookies e armazenamento",
+      p: "Usamos um cookie de sessão para manter você conectado e um cookie com o idioma escolhido. O tema, claro ou escuro, fica no armazenamento do seu navegador. Não usamos cookies de publicidade.",
+    },
+    keep: {
+      h: "Por quanto tempo guardamos",
+      p: "Enquanto a sua conta existir. Um gasto apagado fica marcado como apagado, para dar para desfazer, e some junto com a conta quando você pede a exclusão.",
+    },
+    rights: {
+      h: "Seus direitos",
+      p: "Você pode pedir acesso aos seus dados, correção, uma cópia, ou a exclusão da conta e dos dados. Ainda não há botão para isso no app: o pedido vai direto ao responsável e é atendido em até 15 dias.",
+    },
+    contact: {
+      h: "Como falar com o responsável",
+      p: "Mande uma mensagem pelo LinkedIn. Para pedir exclusão ou uma cópia, diga o e-mail da conta.",
+      cta: "Abrir o LinkedIn",
+    },
+    changes: {
+      h: "Mudanças",
+      p: "Se esta política mudar, a data no topo muda também.",
+    },
   },
   start: {
     metaTitle: "Começar | BROC.",

@@ -233,6 +233,7 @@ export const en: Messages = {
       madeBy: "Built by",
       tagline: "So you know where your money goes.",
       rights: "© 2026 BROC. All rights reserved.",
+      privacy: "Privacy",
     },
     mock: {
       month: "This month",
@@ -284,6 +285,55 @@ export const en: Messages = {
     submit: "Create account",
     hasAccount: "Already have an account?",
     signInLink: "Sign in",
+    privacyLead: "By creating an account, you accept the",
+    privacyLink: "privacy policy",
+  },
+  privacy: {
+    metaTitle: "Privacy | BROC.",
+    metaDescription:
+      "What data BROC keeps, why, who sees it and how to ask for deletion.",
+    title: "Privacy",
+    updated: "Updated on December 5, 2026.",
+    back: "Back to home",
+    intro:
+      "BROC keeps the minimum it needs to work. Here is what that is, why, and how you control it.",
+    who: {
+      h: "Who is responsible",
+      p: "BROC is a project by Renan de Souza Silva, an individual. He is the controller of the data handled here, under Brazil's General Data Protection Law (LGPD).",
+    },
+    data: {
+      h: "What we keep",
+      p: "From your account: name, email and password (only the password hash, never the password itself). If you sign in with Google, we receive the name and email of your Google account. From your use: the expenses you log (amount, date, category and description), the names of your payment methods and the names of the people in your household. We do not ask for tax IDs or card numbers, and BROC does not connect to banks.",
+    },
+    purpose: {
+      h: "What we use it for",
+      p: "Only to make the app work: signing in, showing your expenses and adding up the month. We do not sell data, there are no ads and the site does not use visitor tracking tools. The legal basis is performing the service you asked for when you created the account.",
+    },
+    sees: {
+      h: "Who sees your data",
+      p: "Expenses are visible to the people in your household on BROC and to no one else: each household is kept separate in the database. The controller only accesses data when needed to keep the service running or to answer a request from you. Two providers handle hosting: Vercel for the app and Neon for the database. The app and the database run in São Paulo. If you use Google sign-in, Google also processes your data under its own policy.",
+    },
+    cookies: {
+      h: "Cookies and storage",
+      p: "We use a session cookie to keep you signed in and a cookie with the language you chose. The theme, light or dark, is kept in your browser storage. We do not use advertising cookies.",
+    },
+    keep: {
+      h: "How long we keep it",
+      p: "As long as your account exists. A deleted expense stays marked as deleted so it can be undone, and goes away with the account when you ask for deletion.",
+    },
+    rights: {
+      h: "Your rights",
+      p: "You can ask for access to your data, a correction, a copy, or deletion of your account and data. There is no button for this in the app yet: the request goes straight to the controller and is answered within 15 days.",
+    },
+    contact: {
+      h: "How to reach the controller",
+      p: "Send a message on LinkedIn. To ask for deletion or a copy, mention the email on the account.",
+      cta: "Open LinkedIn",
+    },
+    changes: {
+      h: "Changes",
+      p: "If this policy changes, the date at the top changes too.",
+    },
   },
   start: {
     metaTitle: "Get started | BROC.",

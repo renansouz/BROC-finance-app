@@ -35,6 +35,16 @@ async function Content() {
         <GoogleButton />
       </Suspense>
       <SignUpForm copy={m.signUp} common={m.common} errors={m.errors} />
+      <p className="pt-4 text-center text-xs text-muted">
+        {m.signUp.privacyLead}{" "}
+        <a
+          href={(await getLocale()) === "en" ? "/en/privacy" : "/privacidade"}
+          className="font-semibold text-ink underline underline-offset-4 hover:text-brand-leaf-deep"
+        >
+          {m.signUp.privacyLink}
+        </a>
+        .
+      </p>
       <LanguageSwitch current={await getLocale()} compact />
     </>
   );

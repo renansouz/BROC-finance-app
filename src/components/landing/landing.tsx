@@ -665,7 +665,15 @@ function Footer({ locale, l }: { locale: Locale; l: L }) {
       <div
         className={`${CONTAINER} flex flex-col gap-1 pt-6 text-xs text-muted sm:flex-row sm:justify-between`}
       >
-        <p>{l.footer.rights}</p>
+        <p>
+          {l.footer.rights}{" "}
+          <a
+            href={locale === "en" ? "/en/privacy" : "/privacidade"}
+            className="font-semibold text-ink underline-offset-4 hover:text-brand-leaf-deep hover:underline"
+          >
+            {l.footer.privacy}
+          </a>
+        </p>
         <p>
           {l.footer.madeBy}{" "}
           <a

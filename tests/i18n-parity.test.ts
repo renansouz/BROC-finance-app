@@ -54,6 +54,9 @@ describe("catálogo em inglês acompanha o português (E13)", () => {
     "sheet.warn[1]",
     "sheet.sheetErrors.header",
     "sheet.notFound.person",
+    // Nomes próprios: a pessoa responsável e a cidade.
+    "privacy.who.p",
+    "privacy.sees.p",
   ]);
 
   it("não vaza português fora dos trechos que precisam dele", () => {
