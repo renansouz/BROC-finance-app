@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkRows,
+  groupRowErrors,
   type RawRow,
   readSheet,
   SHEET_HEADER,
@@ -180,6 +181,21 @@ describe("checkRows: cada linha confere com a casa", () => {
     expect(field).toBe(f);
   });
 
+  it("guarda o texto digitado de categoria, pessoa e meio que não foram achados", () => {
+    const r = checkRows(
+      [row({ category: "Inventada", person: "Fulano", method: "Crédito" })],
+      ctx,
+    );
+    expect(r).toMatchObject({
+      ok: false,
+      errors: [
+        { line: 2, field: "category", value: "Inventada" },
+        { line: 2, field: "person", value: "Fulano" },
+        { line: 2, field: "method", value: "Crédito" },
+      ],
+    });
+  });
+
   it("'Nós' só vale em casa de família", () => {
     const r = checkRows([row()], { ...ctx, family: false });
     expect(r).toMatchObject({ ok: false, errors: [{ field: "person" }] });
@@ -201,5 +217,33 @@ describe("checkRows: cada linha confere com a casa", () => {
         { line: 4, field: "amount" },
       ],
     });
+  });
+});
+
+describe("groupRowErrors: o mesmo problema em muitas linhas vira um aviso só", () => {
+  it("agrupa por campo e texto, com a contagem e a primeira linha", () => {
+    const g = groupRowErrors([
+      { line: 2, field: "method", value: "Crédito" },
+      { line: 3, field: "method", value: "Crédito" },
+      { line: 4, field: "method", value: "Pix" },
+      { line: 5, field: "person", value: "Renan" },
+      { line: 9, field: "method", value: "Crédito" },
+    ]);
+    expect(g).toEqual([
+      { field: "method", value: "Crédito", count: 3, line: 2 },
+      { field: "method", value: "Pix", count: 1, line: 4 },
+      { field: "person", value: "Renan", count: 1, line: 5 },
+    ]);
+  });
+
+  it("erros sem texto (data, valor, descrição) continuam um por linha", () => {
+    const g = groupRowErrors([
+      { line: 2, field: "date" },
+      { line: 3, field: "date" },
+    ]);
+    expect(g).toEqual([
+      { field: "date", count: 1, line: 2 },
+      { field: "date", count: 1, line: 3 },
+    ]);
   });
 });

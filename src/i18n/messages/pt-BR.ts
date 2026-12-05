@@ -502,13 +502,18 @@ export const ptBR = {
     rowError: "Linha {line}: {problem}",
     fields: {
       date: "data inválida (use DD/MM/AAAA)",
-      category: "categoria que não existe na sua casa",
-      person: "pessoa não encontrada (use Nós ou o nome de alguém da casa)",
       amount: "valor inválido (use, por exemplo, 120,50)",
-      method: "meio de pagamento que não é seu",
       description: "descrição com mais de 140 letras",
     },
-    moreErrors: "e mais {n} linhas com problema.",
+    notFound: {
+      category:
+        'Categoria "{value}" não existe na sua casa (linhas afetadas: {n}; a primeira é a {line}).',
+      person:
+        'Pessoa "{value}" não encontrada. Use Nós ou o nome exato de alguém da casa (linhas afetadas: {n}; a primeira é a {line}).',
+      method:
+        'Meio de pagamento "{value}" não está cadastrado na sua conta. Cadastre com esse nome exato (linhas afetadas: {n}; a primeira é a {line}).',
+    },
+    moreErrors: "e mais {n} problemas diferentes.",
     last: "Importações feitas",
     rows: "{n} gastos",
     undo: "Desfazer importação",

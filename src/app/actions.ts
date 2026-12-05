@@ -690,7 +690,7 @@ export type ImportState = {
   line?: number;
   rules?: boolean;
   duplicate?: boolean;
-  rowErrors?: { line: number; field: string }[];
+  rowErrors?: { line: number; field: string; value?: string }[];
 };
 
 // Importar a planilha. Quem importa e a casa vêm da sessão; o arquivo só traz as linhas.

@@ -136,7 +136,8 @@ export type RowField =
   | "amount"
   | "method"
   | "description";
-export type RowError = { line: number; field: RowField };
+// value: o texto da planilha que não foi achado (categoria, pessoa ou meio).
+export type RowError = { line: number; field: RowField; value?: string };
 export type CheckResult =
   | { ok: true; items: ImportItem[] }
   | { ok: false; errors: RowError[] };
@@ -155,12 +156,13 @@ export function checkRows(rows: RawRow[], ctx: CheckContext): CheckResult {
   const errors: RowError[] = [];
   const items: ImportItem[] = [];
   for (const r of rows) {
-    const bad = (field: RowField) => errors.push({ line: r.line, field });
+    const bad = (field: RowField, value?: string) =>
+      errors.push({ line: r.line, field, value });
     const before = errors.length;
     const purchaseDate = toIsoDate(r.date);
     if (!purchaseDate) bad("date");
     const categoryId = ctx.categories.get(norm(r.category));
-    if (!categoryId) bad("category");
+    if (!categoryId) bad("category", r.category);
     let belongsTo: string | undefined;
     const who = norm(r.person);
     if (who === "nos") belongsTo = ctx.family ? "shared" : undefined;
@@ -168,11 +170,11 @@ export function checkRows(rows: RawRow[], ctx: CheckContext): CheckResult {
       const memberId = ctx.people.get(who);
       belongsTo = memberId === ctx.me ? "me" : memberId;
     }
-    if (!belongsTo) bad("person");
+    if (!belongsTo) bad("person", r.person);
     const money = parseMoneyInput(r.amount);
     if (!money.ok || money.cents <= 0) bad("amount");
     const instrumentId = ctx.methods.get(norm(r.method));
-    if (!instrumentId) bad("method");
+    if (!instrumentId) bad("method", r.method);
     if (r.description.length > 140) bad("description");
     if (
       errors.length === before &&
@@ -194,4 +196,33 @@ export function checkRows(rows: RawRow[], ctx: CheckContext): CheckResult {
     }
   }
   return errors.length > 0 ? { ok: false, errors } : { ok: true, items };
+}
+
+export type RowErrorGroup = {
+  field: RowField;
+  value?: string;
+  count: number;
+  line: number; // primeira linha com esse problema
+};
+
+// 300 linhas com o mesmo meio inexistente viram um aviso só, com a contagem.
+// Erros sem texto (data, valor, descrição) ficam um por linha.
+export function groupRowErrors(errors: RowError[]): RowErrorGroup[] {
+  const out: RowErrorGroup[] = [];
+  const seen = new Map<string, RowErrorGroup>();
+  for (const e of errors) {
+    if (e.value === undefined) {
+      out.push({ field: e.field, count: 1, line: e.line });
+      continue;
+    }
+    const key = `${e.field}\u0000${e.value}`;
+    const hit = seen.get(key);
+    if (hit) hit.count += 1;
+    else {
+      const g = { field: e.field, value: e.value, count: 1, line: e.line };
+      seen.set(key, g);
+      out.push(g);
+    }
+  }
+  return out;
 }

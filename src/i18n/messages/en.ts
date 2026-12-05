@@ -506,13 +506,18 @@ export const en: Messages = {
     rowError: "Row {line}: {problem}",
     fields: {
       date: "invalid date (use DD/MM/YYYY)",
-      category: "category that does not exist in your home",
-      person: "person not found (use Nós, or the name of someone in the home)",
       amount: "invalid amount (use, for example, 120,50)",
-      method: "payment method that is not yours",
       description: "description longer than 140 letters",
     },
-    moreErrors: "and {n} more rows with problems.",
+    notFound: {
+      category:
+        'Category "{value}" does not exist in your home (rows affected: {n}; the first is {line}).',
+      person:
+        'Person "{value}" not found. Use Nós or the exact name of someone in the home (rows affected: {n}; the first is {line}).',
+      method:
+        'Payment method "{value}" is not set up in your account. Add it with that exact name (rows affected: {n}; the first is {line}).',
+    },
+    moreErrors: "and {n} more different problems.",
     last: "Imports done",
     rows: "{n} expenses",
     undo: "Undo import",

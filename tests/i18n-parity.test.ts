@@ -53,7 +53,7 @@ describe("catálogo em inglês acompanha o português (E13)", () => {
   const PORTUGUESE_ON_PURPOSE = new Set([
     "sheet.warn[1]",
     "sheet.sheetErrors.header",
-    "sheet.fields.person",
+    "sheet.notFound.person",
   ]);
 
   it("não vaza português fora dos trechos que precisam dele", () => {

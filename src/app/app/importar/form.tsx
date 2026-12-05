@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { type ImportState, importSheetAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { groupRowErrors } from "@/domain/imports/sheet";
 import type { Messages } from "@/i18n";
 
 type Props = { copy: Messages["sheet"]; errors: Messages["errors"] };
@@ -23,16 +24,24 @@ export function ImportForm({ copy, errors }: Props) {
     );
   if (state.rules) reasons.push(fill(copy.rules, { line: state.line ?? "" }));
   if (state.duplicate) reasons.push(copy.duplicate);
-  const rows = state.rowErrors ?? [];
-  for (const e of rows.slice(0, SHOWN))
+  const groups = groupRowErrors(
+    (state.rowErrors ?? []) as Parameters<typeof groupRowErrors>[0],
+  );
+  for (const g of groups.slice(0, SHOWN))
     reasons.push(
-      fill(copy.rowError, {
-        line: e.line,
-        problem: copy.fields[e.field as keyof typeof copy.fields],
-      }),
+      g.field in copy.notFound
+        ? fill(copy.notFound[g.field as keyof typeof copy.notFound], {
+            value: g.value ?? "",
+            n: g.count,
+            line: g.line,
+          })
+        : fill(copy.rowError, {
+            line: g.line,
+            problem: copy.fields[g.field as keyof typeof copy.fields],
+          }),
     );
-  if (rows.length > SHOWN)
-    reasons.push(fill(copy.moreErrors, { n: rows.length - SHOWN }));
+  if (groups.length > SHOWN)
+    reasons.push(fill(copy.moreErrors, { n: groups.length - SHOWN }));
   return (
     <form action={action} className="flex flex-col gap-4">
       {reasons.length > 0 ? (
