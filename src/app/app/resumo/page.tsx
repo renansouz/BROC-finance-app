@@ -62,7 +62,7 @@ async function Summary({
             { value: money(Math.abs(s.changeMinor)) },
           );
   const navLink =
-    "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-semibold text-primary hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf";
+    "inline-flex min-h-11 min-w-9 items-center justify-center rounded-full px-3 text-sm font-semibold text-primary hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf";
   return (
     <>
       <section className="flex items-center justify-between pt-[clamp(0.5rem,2dvh,1rem)] pb-3 animate-rise">
@@ -73,11 +73,11 @@ async function Summary({
         >
           ‹
         </Link>
-        <h1 className="font-display text-[clamp(1.4rem,6.5vw,1.75rem)] font-bold text-ink">
+        <h1 className="font-display text-[clamp(1.1rem,5.4vw,1.75rem)] font-bold whitespace-nowrap text-ink">
           {fill(m.summary.title, { month: monthName(month, house.locale) })}
         </h1>
         {isCurrent ? (
-          <span className="min-h-11 min-w-11" aria-hidden="true" />
+          <span className="min-h-11 min-w-9" aria-hidden="true" />
         ) : (
           <Link
             href={`/app/resumo?mes=${nextMonth}`}
