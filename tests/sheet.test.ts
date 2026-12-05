@@ -247,3 +247,64 @@ describe("groupRowErrors: o mesmo problema em muitas linhas vira um aviso só", 
     ]);
   });
 });
+
+describe("coluna opcional Tipo: Comum ou Fixa", () => {
+  const H7 = `${H};Tipo`;
+
+  it("o cabeçalho com Tipo no fim é aceito e a coluna vai para cada linha", () => {
+    const rows = ok(
+      `${H7}\n05/12/2026;Moradia;Nós;Aluguel;1.500,00;Pix Renan;Fixa\n06/12/2026;Lazer;Nós;Cinema;45,00;Pix Renan;Comum`,
+    );
+    expect(rows.map((r) => r.kind)).toEqual(["Fixa", "Comum"]);
+  });
+
+  it("sem a coluna (o padrão antigo) continua valendo e conta como Comum", () => {
+    const r = checkRows([row()], ctx);
+    expect(r).toMatchObject({ ok: true, items: [{ line: 2 }] });
+    if (r.ok) expect(r.items[0]?.fixed).toBeUndefined();
+  });
+
+  it("Fixa marca o item como conta fixa; vazio e Comum não", () => {
+    const r = checkRows(
+      [
+        row({ line: 2, kind: "Fixa" }),
+        row({ line: 3, kind: " fixa " }),
+        row({ line: 4, kind: "Comum" }),
+        row({ line: 5, kind: "" }),
+      ],
+      ctx,
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok)
+      expect(r.items.map((i) => i.fixed ?? false)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+  });
+
+  it("recusa tipo que não é Comum nem Fixa", () => {
+    const r = checkRows([row({ kind: "Mensal" })], ctx);
+    expect(r).toMatchObject({
+      ok: false,
+      errors: [{ line: 2, field: "kind", value: "Mensal" }],
+    });
+  });
+
+  it("conta fixa precisa de descrição (é o nome da conta) com até 60 letras", () => {
+    const sem = checkRows([row({ kind: "Fixa", description: "" })], ctx);
+    expect(sem).toMatchObject({
+      ok: false,
+      errors: [{ field: "description" }],
+    });
+    const longa = checkRows(
+      [row({ kind: "Fixa", description: "x".repeat(61) })],
+      ctx,
+    );
+    expect(longa).toMatchObject({
+      ok: false,
+      errors: [{ field: "description" }],
+    });
+  });
+});

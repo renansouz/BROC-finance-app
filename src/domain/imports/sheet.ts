@@ -13,6 +13,10 @@ export const SHEET_HEADER = [
   "Valor",
   "Meio",
 ] as const;
+// A coluna Tipo é opcional e vem sempre no fim: Comum (o padrão) ou Fixa. Linha Fixa
+// vira conta fixa da casa; o nome da conta é a descrição.
+export const SHEET_HEADER_WITH_KIND = [...SHEET_HEADER, "Tipo"] as const;
+export const BILL_NAME_MAX = 60;
 export const SHEET_MAX_ROWS = 2000;
 export const SHEET_MAX_BYTES = 512 * 1024;
 
@@ -24,6 +28,7 @@ export type RawRow = {
   description: string;
   amount: string;
   method: string;
+  kind?: string; // só quando a planilha tem a coluna Tipo
 };
 
 export type SheetError =
@@ -62,10 +67,13 @@ function splitLine(line: string, sep: string): string[] | null {
   return out;
 }
 
-const sameHeader = (cols: string[] | null) =>
+const sameHeader = (
+  cols: string[] | null,
+  header: readonly string[] = SHEET_HEADER,
+) =>
   cols !== null &&
-  cols.length === SHEET_HEADER.length &&
-  cols.every((c, i) => c.trim() === SHEET_HEADER[i]);
+  cols.length === header.length &&
+  cols.every((c, i) => c.trim() === header[i]);
 
 export function readSheet(raw: string): ReadResult {
   const text = raw.replace(/^﻿/, "");
@@ -73,19 +81,31 @@ export function readSheet(raw: string): ReadResult {
   const lines = text.split(/\r?\n/);
   const headerAt = lines.findIndex((l) => l.trim() !== "");
   const headerLine = lines[headerAt] ?? "";
-  const sep = [";", ","].find((s) => sameHeader(splitLine(headerLine, s)));
+  const withKind = [";", ","].find((s) =>
+    sameHeader(splitLine(headerLine, s), SHEET_HEADER_WITH_KIND),
+  );
+  const sep =
+    withKind ?? [";", ","].find((s) => sameHeader(splitLine(headerLine, s)));
   if (!sep) return { ok: false, error: "header" };
+  const width = withKind ? SHEET_HEADER_WITH_KIND.length : SHEET_HEADER.length;
   const rows: RawRow[] = [];
   for (let i = headerAt + 1; i < lines.length; i++) {
     const line = lines[i] ?? "";
     if (line.trim() === "") continue;
     const cols = splitLine(line, sep);
     if (cols === null) return { ok: false, error: "quote", line: i + 1 };
-    if (cols.length !== SHEET_HEADER.length)
+    if (cols.length !== width)
       return { ok: false, error: "columns", line: i + 1 };
-    const [date, category, person, description, amount, method] = cols.map(
-      (c) => c.trim(),
-    ) as [string, string, string, string, string, string];
+    const [date, category, person, description, amount, method, kind] =
+      cols.map((c) => c.trim()) as [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string | undefined,
+      ];
     rows.push({
       line: i + 1,
       date,
@@ -94,6 +114,7 @@ export function readSheet(raw: string): ReadResult {
       description,
       amount,
       method,
+      ...(kind === undefined ? {} : { kind }),
     });
   }
   if (rows.length === 0) return { ok: false, error: "empty" };
@@ -127,6 +148,7 @@ export type ImportItem = {
   belongsTo: string;
   instrumentId: string;
   description?: string;
+  fixed?: true; // linha do tipo Fixa: vira conta fixa
 };
 
 export type RowField =
@@ -135,7 +157,8 @@ export type RowField =
   | "person"
   | "amount"
   | "method"
-  | "description";
+  | "description"
+  | "kind";
 // value: o texto da planilha que não foi achado (categoria, pessoa ou meio).
 export type RowError = { line: number; field: RowField; value?: string };
 export type CheckResult =
@@ -175,7 +198,12 @@ export function checkRows(rows: RawRow[], ctx: CheckContext): CheckResult {
     if (!money.ok || money.cents <= 0) bad("amount");
     const instrumentId = ctx.methods.get(norm(r.method));
     if (!instrumentId) bad("method", r.method);
-    if (r.description.length > 140) bad("description");
+    const kind = norm(r.kind ?? "");
+    if (kind !== "" && kind !== "comum" && kind !== "fixa") bad("kind", r.kind);
+    const fixed = kind === "fixa";
+    if (r.description.length > (fixed ? BILL_NAME_MAX : 140))
+      bad("description");
+    if (fixed && r.description === "") bad("description");
     if (
       errors.length === before &&
       purchaseDate &&
@@ -192,6 +220,7 @@ export function checkRows(rows: RawRow[], ctx: CheckContext): CheckResult {
         belongsTo,
         instrumentId,
         description: r.description || undefined,
+        ...(fixed ? { fixed: true as const } : {}),
       });
     }
   }

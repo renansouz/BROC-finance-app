@@ -1,9 +1,19 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { validate } from "uuid";
-import { importBatches, transactions } from "@/db/schema";
+import {
+  importBatches,
+  plannedBills,
+  recurrenceRules,
+  transactions,
+} from "@/db/schema";
 import { type Db, type Tx, withActor } from "@/db/with-workspace";
-import { ExpenseError, recordExpenseIn } from "@/domain/expenses/service";
+import { ensureBillsIn, houseToday } from "@/domain/bills/service";
+import {
+  ExpenseError,
+  ownerFor,
+  recordExpenseIn,
+} from "@/domain/expenses/service";
 import { listCategories, listPeople } from "@/domain/households/service";
 import { LedgerError } from "@/domain/ledger/service";
 import { listMyPaymentMethods } from "@/domain/payments/service";
@@ -11,6 +21,7 @@ import { newId } from "@/lib/ids";
 import {
   type CheckContext,
   checkRows,
+  type ImportItem,
   norm,
   type RowError,
   readSheet,
@@ -122,6 +133,7 @@ export async function importSheet(
         rowCount: checked.items.length,
         totalMinor,
       });
+      const fixed: { item: ImportItem; expenseId: string }[] = [];
       for (const item of checked.items) {
         try {
           const { id } = await recordExpenseIn(tx, actor, {
@@ -138,12 +150,14 @@ export async function importSheet(
             .update(transactions)
             .set({ importBatchId: batchId })
             .where(eq(transactions.id, id));
+          if (item.fixed) fixed.push({ item, expenseId: id });
         } catch (err) {
           if (err instanceof ExpenseError || err instanceof LedgerError)
             throw new RowRejected(item.line);
           throw err;
         }
       }
+      await registerBills(tx, actor, fixed);
       return {
         ok: true,
         batchId,
@@ -155,6 +169,79 @@ export async function importSheet(
     if (err instanceof RowRejected)
       return { ok: false, reason: "rules", line: err.line };
     throw err;
+  }
+}
+
+// Linhas do tipo Fixa viram conta fixa da casa. O nome da conta é a descrição; o valor,
+// o dia do vencimento, a categoria e o meio vêm da linha mais recente do nome, e o início
+// vem da mais antiga. Se a casa já tem uma conta fixa com esse nome, ela é reaproveitada.
+// Os meses que já passaram ficam só como gasto. O mês atual (e o próximo, que o app prevê
+// sozinho) é onde a conta vive: o do mês atual já vem pago, ligado ao gasto importado.
+async function registerBills(
+  tx: Tx,
+  actor: Actor,
+  entries: { item: ImportItem; expenseId: string }[],
+) {
+  if (entries.length === 0) return;
+  const groups = new Map<string, typeof entries>();
+  for (const e of entries) {
+    const key = norm(e.item.description ?? "");
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  const existing = await tx
+    .select({ id: recurrenceRules.id, name: recurrenceRules.name })
+    .from(recurrenceRules)
+    .where(isNull(recurrenceRules.deletedAt));
+  const byName = new Map(existing.map((r) => [norm(r.name), r.id]));
+  const ruleOf = new Map<string, string>();
+  for (const [key, list] of groups) {
+    const known = byName.get(key);
+    if (known) {
+      ruleOf.set(key, known);
+      continue;
+    }
+    const sorted = [...list].sort((a, b) =>
+      a.item.purchaseDate.localeCompare(b.item.purchaseDate),
+    );
+    const first = sorted[0];
+    const latest = sorted[sorted.length - 1];
+    if (!first || !latest) continue;
+    const owner = await ownerFor(tx, actor, latest.item.belongsTo);
+    const ruleId = newId();
+    await tx.insert(recurrenceRules).values({
+      id: ruleId,
+      workspaceId: actor.workspaceId,
+      name: latest.item.description ?? "",
+      amountMinor: latest.item.amountMinor,
+      categoryId: latest.item.categoryId,
+      instrumentId: latest.item.instrumentId,
+      ownership: owner.ownership,
+      ownerMemberId: owner.ownerMemberId ?? null,
+      dueDay: Number(latest.item.purchaseDate.slice(8, 10)),
+      startMonth: `${first.item.purchaseDate.slice(0, 7)}-01`,
+      registeredByMemberId: actor.memberId,
+    });
+    ruleOf.set(key, ruleId);
+  }
+  await ensureBillsIn(tx, actor.workspaceId, await houseToday(tx));
+  for (const e of entries) {
+    const ruleId = ruleOf.get(norm(e.item.description ?? ""));
+    if (!ruleId) continue;
+    await tx
+      .update(plannedBills)
+      .set({
+        status: "paid",
+        transactionId: e.expenseId,
+        amountMinor: e.item.amountMinor,
+      })
+      .where(
+        and(
+          eq(plannedBills.ruleId, ruleId),
+          eq(plannedBills.month, `${e.item.purchaseDate.slice(0, 7)}-01`),
+          eq(plannedBills.status, "planned"),
+          isNull(plannedBills.deletedAt),
+        ),
+      );
   }
 }
 
@@ -194,6 +281,22 @@ export async function undoImport(db: Db, actor: Actor, batchId: string) {
       )
       .returning({ id: importBatches.id });
     if (done.length === 0) throw new ImportError("batch_not_found");
+    // Conta fixa paga por esta importação volta a "a pagar" (a conta em si fica).
+    await tx
+      .update(plannedBills)
+      .set({ status: "planned", transactionId: null })
+      .where(
+        and(
+          eq(plannedBills.status, "paid"),
+          inArray(
+            plannedBills.transactionId,
+            tx
+              .select({ id: transactions.id })
+              .from(transactions)
+              .where(eq(transactions.importBatchId, batchId)),
+          ),
+        ),
+      );
     await tx
       .update(transactions)
       .set({ deletedAt: new Date() })

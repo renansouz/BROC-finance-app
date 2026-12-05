@@ -479,9 +479,10 @@ export const en: Messages = {
     warnTitle: "Read this before importing",
     warn: [
       "BROC only accepts a CSV file in its own format. It does not guess columns.",
-      "The columns must be exactly in this order, with these names: Data, Categoria, Pessoa, Descrição, Valor, Meio (date, category, person, description, amount, method).",
+      "The columns must be exactly in this order, with these names: Data, Categoria, Pessoa, Descrição, Valor, Meio (date, category, person, description, amount, method). A Tipo (type) column at the end is optional.",
       "If a single row is wrong, BROC imports none and shows what to fix: spreadsheet not accepted.",
       "Everyday expenses go in, on one of your own payment methods. Installment purchases do not.",
+      "In the Tipo column, write Fixa for a bill that repeats every month (rent, internet). It goes to Fixed bills, already paid for the current month and planned for the next. Empty or Comum is a regular expense.",
       "You can undo the whole import later.",
     ],
     template: "Download template",
@@ -493,8 +494,9 @@ export const en: Messages = {
     sheetErrors: {
       empty: "The file is empty or only has the header.",
       header:
-        "The header is not in the format. Use exactly: Data;Categoria;Pessoa;Descrição;Valor;Meio.",
-      columns: "Row {line} does not have the 6 columns of the format.",
+        "The header is not in the format. Use exactly: Data;Categoria;Pessoa;Descrição;Valor;Meio, and Tipo at the end if you want.",
+      columns:
+        "Row {line} does not have the same number of columns as the header.",
       quote: "Row {line} has quotes that do not close.",
       too_many_rows:
         "The file has more than 2,000 rows. Split it into smaller files.",
@@ -507,7 +509,9 @@ export const en: Messages = {
     fields: {
       date: "invalid date (use DD/MM/YYYY)",
       amount: "invalid amount (use, for example, 120,50)",
-      description: "description longer than 140 letters",
+      description:
+        "invalid description (up to 140 letters; for a fixed bill, 1 to 60)",
+      kind: "invalid type (use Comum or Fixa)",
     },
     notFound: {
       category:

@@ -475,9 +475,10 @@ export const ptBR = {
     warnTitle: "Leia antes de importar",
     warn: [
       "O BROC só aceita um arquivo CSV no padrão dele. Ele não adivinha colunas.",
-      "As colunas precisam estar exatamente nesta ordem: Data, Categoria, Pessoa, Descrição, Valor, Meio.",
+      "As colunas precisam estar exatamente nesta ordem: Data, Categoria, Pessoa, Descrição, Valor, Meio. Uma coluna Tipo no fim é opcional.",
       "Se uma linha só estiver errada, o BROC não importa nenhuma e mostra o que arrumar: planilha não aceita.",
       "Entram gastos do dia a dia, num meio de pagamento seu. Compras parceladas não entram.",
+      "Na coluna Tipo, escreva Fixa para uma conta que se repete todo mês (aluguel, internet). Ela vai para Contas fixas, já paga no mês atual e prevista para o próximo. Vazio ou Comum é gasto comum.",
       "Você pode desfazer a importação inteira depois.",
     ],
     template: "Baixar modelo",
@@ -489,8 +490,8 @@ export const ptBR = {
     sheetErrors: {
       empty: "O arquivo está vazio ou só tem o cabeçalho.",
       header:
-        "O cabeçalho não está no padrão. Use exatamente: Data;Categoria;Pessoa;Descrição;Valor;Meio.",
-      columns: "A linha {line} não tem as 6 colunas do padrão.",
+        "O cabeçalho não está no padrão. Use exatamente: Data;Categoria;Pessoa;Descrição;Valor;Meio, e Tipo no fim se quiser.",
+      columns: "A linha {line} não tem o mesmo número de colunas do cabeçalho.",
       quote: "Na linha {line} há aspas que não fecham.",
       too_many_rows:
         "O arquivo passa de 2.000 linhas. Divida em arquivos menores.",
@@ -503,7 +504,9 @@ export const ptBR = {
     fields: {
       date: "data inválida (use DD/MM/AAAA)",
       amount: "valor inválido (use, por exemplo, 120,50)",
-      description: "descrição com mais de 140 letras",
+      description:
+        "descrição inválida (até 140 letras; em conta fixa, de 1 a 60)",
+      kind: "tipo inválido (use Comum ou Fixa)",
     },
     notFound: {
       category:
