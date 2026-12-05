@@ -89,11 +89,11 @@ export const en: Messages = {
     nav: { signIn: "Sign in", signUp: "Create account", language: "Language" },
     hero: {
       titleLine1: "You don't spend too much.",
-      titleLine2: "You just don't know where.",
+      titleLine2: "You just can't see where the money goes.",
       lead: "Log every purchase right away, in three taps. At the end of the month, BROC shows where every real went and what is still due.",
       cta: "Create a free account",
       secondary: "I already have an account",
-      note: "No credit card. No bank password.",
+      note: "No monthly fee. No bank password.",
       demoLabel:
         "Demo: on the phone, someone types 23.90, picks Food and taps Log expense. The expense shows up at the top of the month list.",
     },
@@ -201,7 +201,7 @@ export const en: Messages = {
       title: "Questions",
       free: {
         q: "Is it really free?",
-        a: "Yes. You create an account and use everything, no credit card needed.",
+        a: "Yes. You create an account and use everything, with no monthly fee.",
       },
       bank: {
         q: "Do I need to give my bank password?",
@@ -315,9 +315,9 @@ export const en: Messages = {
   payment: {
     metaTitle: "Payment methods | BROC.",
     title: "Payment methods",
-    lead: "Add the payment methods you use. They show up when you log an expense.",
+    lead: "Add the payment methods you use. You can have more than one credit card and name each one, like Nubank or Nicole's card. They show up when you log an expense.",
     leadFamily:
-      "Add your payment methods. Each person in the family adds their own when they join.",
+      "Add your payment methods. You can have more than one credit card and name each one. Each person in the family adds their own when they join.",
     quickAdd: "Add payment method",
     kinds: {
       pix: "Pix",

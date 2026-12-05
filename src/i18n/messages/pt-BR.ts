@@ -84,11 +84,11 @@ export const ptBR = {
     nav: { signIn: "Entrar", signUp: "Criar conta", language: "Idioma" },
     hero: {
       titleLine1: "Você não gasta demais.",
-      titleLine2: "Só não sabe onde.",
+      titleLine2: "Só não vê para onde o dinheiro vai.",
       lead: "Anote cada compra na hora, em três toques. No fim do mês, o BROC mostra para onde foi cada real e o que ainda vai vencer.",
       cta: "Criar conta grátis",
       secondary: "Já tenho uma conta",
-      note: "Sem cartão de crédito. Sem senha de banco.",
+      note: "Sem mensalidade. Sem senha de banco.",
       demoLabel:
         "Demonstração: no celular, a pessoa digita 23,90, escolhe Alimentação e toca em Anotar gasto. O gasto aparece no topo da lista do mês.",
     },
@@ -197,7 +197,7 @@ export const ptBR = {
       title: "Perguntas",
       free: {
         q: "É grátis mesmo?",
-        a: "É. Você cria a conta e usa tudo, sem cartão de crédito.",
+        a: "É. Você cria a conta e usa tudo, sem pagar mensalidade.",
       },
       bank: {
         q: "Preciso dar a senha do meu banco?",
@@ -209,7 +209,7 @@ export const ptBR = {
       },
       couple: {
         q: "Dá para usar em casal?",
-        a: "Dá. Quem cria a casa convida a outra pessoa por um link. Cada um anota no seu celular e os gastos aparecem para os dois.",
+        a: "Dá. Uma pessoa cria a conta e convida a outra por um link. Cada um anota no seu celular e os gastos aparecem para os dois.",
       },
       privacy: {
         q: "Quem vê os meus gastos?",
@@ -311,9 +311,9 @@ export const ptBR = {
   payment: {
     metaTitle: "Formas de pagamento | BROC.",
     title: "Formas de pagamento",
-    lead: "Cadastre as formas de pagamento que você usa. Elas aparecem na hora de registrar um gasto.",
+    lead: "Cadastre as formas de pagamento que você usa. Pode ter mais de um cartão de crédito e dar um nome a cada um, como Nubank ou Cartão da Nicole. Eles aparecem na hora de registrar um gasto.",
     leadFamily:
-      "Cadastre as suas formas de pagamento. Cada pessoa da família cadastra as próprias quando entrar.",
+      "Cadastre as suas formas de pagamento. Pode ter mais de um cartão de crédito e dar um nome a cada um. Cada pessoa da família cadastra os próprios quando entrar.",
     quickAdd: "Adicionar forma de pagamento",
     kinds: {
       pix: "Pix",
