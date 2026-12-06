@@ -13,9 +13,10 @@ type Props = {
   copy: Messages["signUp"];
   common: Messages["common"];
   errors: Messages["errors"];
+  recovery: boolean; // há "esqueci a senha" (e-mail configurado)
 };
 
-export function SignUpForm({ copy, common, errors }: Props) {
+export function SignUpForm({ copy, common, errors, recovery }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     signUpAction,
     {},
@@ -61,7 +62,11 @@ export function SignUpForm({ copy, common, errors }: Props) {
         autoComplete="new-password"
         showLabel={common.showPassword}
         hideLabel={common.hidePassword}
-        hint={copy.passwordHint}
+        hint={
+          recovery
+            ? copy.passwordHint
+            : `${copy.passwordHint} ${copy.noRecovery}`
+        }
         error={err("password")}
       />
       <div className="mt-auto flex flex-col gap-3 pt-4">

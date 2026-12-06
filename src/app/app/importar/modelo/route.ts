@@ -1,4 +1,4 @@
-import { SHEET_HEADER_WITH_KIND } from "@/domain/imports/sheet";
+import { SHEET_HEADER_WITH_INSTALLMENTS } from "@/domain/imports/sheet";
 import { messagesFor } from "@/i18n";
 import { currentStep, getCurrentUser, importsOf } from "@/lib/session";
 
@@ -14,9 +14,9 @@ export async function GET() {
   const leisure = messagesFor("pt-BR").categories.leisure;
   const who = current.house.kind === "family" ? "Nós" : user.name;
   const body = [
-    SHEET_HEADER_WITH_KIND.join(";"),
-    `05/12/2026;${food};${who};Mercado;120,50;${method};Comum`,
-    `06/12/2026;${leisure};${user.name};Cinema;45,00;${method};Comum`,
+    SHEET_HEADER_WITH_INSTALLMENTS.join(";"),
+    `05/12/2026;${food};${who};Mercado;120,50;${method};Comum;1`,
+    `06/12/2026;${leisure};${user.name};Cinema;45,00;${method};Comum;1`,
   ].join("\r\n");
   return new Response(`﻿${body}\r\n`, {
     headers: {

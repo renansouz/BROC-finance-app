@@ -10,7 +10,10 @@ import {
   listPeople,
 } from "@/domain/households/service";
 import { importSheet, undoImport } from "@/domain/imports/service";
-import { SHEET_HEADER_WITH_KIND } from "@/domain/imports/sheet";
+import {
+  SHEET_HEADER_WITH_INSTALLMENTS,
+  SHEET_HEADER_WITH_KIND,
+} from "@/domain/imports/sheet";
 import { createPaymentMethods } from "@/domain/payments/service";
 import { messagesFor } from "@/i18n";
 import { addMonths } from "@/lib/dates";
@@ -178,5 +181,37 @@ describe("importar contas fixas pela coluna Tipo", () => {
     const old = `Data;Categoria;Pessoa;Descrição;Valor;Meio\n${br(`${f.m0}-01`)};Moradia;Nós;Aluguel;1.500,00;Pix Renan`;
     expect(await f.run(old)).toMatchObject({ ok: true, imported: 1 });
     expect(await f.rules()).toEqual([]);
+  });
+});
+
+describe("importar compra parcelada pela coluna Parcelas", () => {
+  it("grava a compra com as parcelas nas faturas, só no cartão de crédito", async () => {
+    const f = await family();
+    await createPaymentMethods(ctx.db, f.workspaceId, f.actor.memberId, {
+      items: [
+        {
+          name: "Cartão Renan",
+          kind: "credit",
+          payer: "me",
+          closingDay: 5,
+          dueDay: 12,
+        },
+      ],
+    });
+    const HI = SHEET_HEADER_WITH_INSTALLMENTS.join(";");
+    const ok = await f.run(
+      `${HI}\n${br(`${f.m0}-02`)};Lazer;Nós;TV;900,00;Cartão Renan;Comum;3`,
+    );
+    expect(ok).toMatchObject({ ok: true, imported: 1 });
+    const { rows } = await ctx.pool.query(
+      "select count(*)::int as n, sum(amount_minor)::int as total from installments where workspace_id = $1 and deleted_at is null",
+      [f.workspaceId],
+    );
+    expect(rows[0]).toEqual({ n: 3, total: 90_000 });
+    expect((await f.month(f.m0)).totalMinor).toBe(90_000); // a compra inteira no mês dela
+    const pix = await f.run(
+      `${HI}\n${br(`${f.m0}-03`)};Lazer;Nós;Jogo;50,00;Pix Renan;Comum;2`,
+    );
+    expect(pix).toMatchObject({ ok: false, reason: "rows" });
   });
 });

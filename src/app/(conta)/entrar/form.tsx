@@ -13,9 +13,10 @@ type Props = {
   copy: Messages["signIn"];
   common: Messages["common"];
   errors: Messages["errors"];
+  forgot: string | null; // texto do link "esqueci a senha"; null sem e-mail configurado
 };
 
-export function SignInForm({ copy, common, errors }: Props) {
+export function SignInForm({ copy, common, errors, forgot }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     signInAction,
     {},
@@ -53,6 +54,14 @@ export function SignInForm({ copy, common, errors }: Props) {
         hideLabel={common.hidePassword}
         error={err("password")}
       />
+      {forgot ? (
+        <NextLink
+          href="/esqueci-senha"
+          className="-mt-2 self-start text-sm font-semibold text-primary underline-offset-4 hover:underline"
+        >
+          {forgot}
+        </NextLink>
+      ) : null}
       <div className="mt-auto flex flex-col gap-3 pt-4">
         <Button type="submit" pending={pending}>
           {copy.submit}

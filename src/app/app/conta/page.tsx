@@ -94,6 +94,26 @@ async function Content({
           hint={m.account.categoriesHint}
         />
       </section>
+      <section className="mt-6 flex flex-col gap-2" aria-labelledby="priv">
+        <h2 id="priv" className="text-base font-bold text-ink">
+          {m.account.privacy}
+        </h2>
+        <a
+          href="/app/conta/exportar"
+          download
+          className="flex min-h-14 flex-col justify-center rounded-2xl border-2 border-line bg-surface px-4 py-2 hover:border-primary focus-visible:outline-3 focus-visible:outline-brand-leaf"
+        >
+          <span className="text-sm font-semibold text-ink">
+            {m.account.exportLink}
+          </span>
+          <span className="text-sm text-muted">{m.account.exportHint}</span>
+        </a>
+        <LinkCard
+          href="/app/conta/excluir"
+          title={m.account.deleteLink}
+          hint={m.account.deleteHint}
+        />
+      </section>
       <form action={signOutAction} className="mt-8">
         <button
           type="submit"

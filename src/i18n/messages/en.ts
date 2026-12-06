@@ -58,6 +58,9 @@ export const en: Messages = {
     "bill.month": "Pick a valid month; the end cannot come before the start.",
     "bill.date": "Pick a valid date.",
     "bill.method": "Pick how you paid.",
+    "reset.invalid":
+      "This link expired or was already used. Ask for a new one in Forgot password.",
+    "account.confirm": "Type the confirmation word to delete.",
     "method.invalid": "Give it a name of up to 40 characters.",
     "method.taken": "You already have a method with that name.",
     "method.last": "At least one payment method must remain.",
@@ -285,6 +288,25 @@ export const en: Messages = {
     noAccount: "No account yet?",
     signUpLink: "Create account",
   },
+  reset: {
+    forgotLink: "Forgot password",
+    forgotMetaTitle: "Recover password | BROC.",
+    forgotTitle: "Recover password",
+    forgotLead:
+      "Enter your email. If there is an account, we send a link to create a new password.",
+    email: "Email",
+    send: "Send link",
+    sent: "If that email has an account, the link is on its way. Check spam too. The link is valid for 1 hour.",
+    backToSignIn: "Back to sign in",
+    newMetaTitle: "New password | BROC.",
+    newTitle: "Create a new password",
+    password: "New password",
+    passwordHint: "At least 10 characters. A short phrase works well.",
+    submit: "Save new password",
+    invalid:
+      "This link expired or was already used. Ask for a new one in Forgot password.",
+    done: "Password changed. Sign in with the new one.",
+  },
   signUp: {
     metaTitle: "Create account | BROC.",
     title: "Create account",
@@ -292,8 +314,8 @@ export const en: Messages = {
     name: "What should we call you?",
     email: "Email",
     password: "Password",
-    passwordHint:
-      "At least 10 characters. A short sentence works well. Keep it safe: passwords can't be recovered.",
+    passwordHint: "At least 10 characters. A short sentence works well.",
+    noRecovery: "Keep it safe: passwords cannot be recovered yet.",
     submit: "Create account",
     hasAccount: "Already have an account?",
     signInLink: "Sign in",
@@ -331,15 +353,15 @@ export const en: Messages = {
     },
     keep: {
       h: "How long we keep it",
-      p: "As long as your account exists. A deleted expense stays marked as deleted so it can be undone, and goes away with the account when you ask for deletion.",
+      p: "As long as your account exists. A deleted expense stays marked as deleted so it can be undone. When you delete your account, the data is deleted for real (see Your rights).",
     },
     rights: {
       h: "Your rights",
-      p: "You can ask for access to your data, a correction, a copy, or deletion of your account and data. There is no button for this in the app yet: the request goes straight to the controller and is answered within 15 days.",
+      p: "In My account you can download a copy of your data and delete your account whenever you want. If you are the only person with a login in the home, the whole home and the change history are deleted. If another person in the home already has a login, the home stays with them and your name and your trace in the history are deleted. For access or correction, the request goes to the controller and is answered within 15 days.",
     },
     contact: {
       h: "How to reach the controller",
-      p: "Send a message on LinkedIn. To ask for deletion or a copy, mention the email on the account.",
+      p: "Send a message on LinkedIn. To ask for access or correction, mention the email on the account.",
       cta: "Open LinkedIn",
     },
     changes: {
@@ -542,10 +564,11 @@ export const en: Messages = {
     warnTitle: "Read this before importing",
     warn: [
       "BROC only accepts a CSV file in its own format. It does not guess columns.",
-      "The columns must be exactly in this order, with these names: Data, Categoria, Pessoa, Descrição, Valor, Meio (date, category, person, description, amount, method). A Tipo (type) column at the end is optional.",
+      "The columns must be exactly in this order, with these names: Data, Categoria, Pessoa, Descrição, Valor, Meio (date, category, person, description, amount, method). Tipo (type) and Parcelas (installments) columns, in this order at the end, are optional.",
       "If a single row is wrong, BROC imports none and shows what to fix: spreadsheet not accepted.",
-      "Everyday expenses go in, on one of your own payment methods. Installment purchases do not.",
+      "Expenses go in, on one of your own payment methods. Installments only on a credit card.",
       "In the Tipo column, write Fixa for a bill that repeats every month (rent, internet). It goes to Fixed bills, already paid for the current month and planned for the next. Empty or Comum is a regular expense.",
+      "In the Parcelas column, write 2 to 60 for an installment purchase on a credit card. Empty or 1 means paid in full, and the installments land on the right statements.",
       "You can undo the whole import later.",
     ],
     template: "Download template",
@@ -557,7 +580,7 @@ export const en: Messages = {
     sheetErrors: {
       empty: "The file is empty or only has the header.",
       header:
-        "The header is not in the format. Use exactly: Data;Categoria;Pessoa;Descrição;Valor;Meio, and Tipo at the end if you want.",
+        "The header is not in the format. Use exactly: Data;Categoria;Pessoa;Descrição;Valor;Meio, and Tipo and Parcelas at the end if you want.",
       columns:
         "Row {line} does not have the same number of columns as the header.",
       quote: "Row {line} has quotes that do not close.",
@@ -575,6 +598,7 @@ export const en: Messages = {
       description:
         "invalid description (up to 140 letters; for a fixed bill, 1 to 60)",
       kind: "invalid type (use Comum or Fixa)",
+      installments: "invalid installments (1 to 60, and only on a credit card)",
     },
     notFound: {
       category:
@@ -624,6 +648,11 @@ export const en: Messages = {
     methodsHint: "Add, rename or delete the ones you use.",
     incomeLink: "Expected income",
     incomeHint: "What you expect to receive, to see if money will be left.",
+    privacy: "Your data",
+    exportLink: "Download my data",
+    exportHint: "A copy of everything in your home, as a JSON file.",
+    deleteLink: "Delete my account",
+    deleteHint: "Deletes your login and data, no way back.",
   },
   vr: {
     metaTitle: "VR and VA",
@@ -744,6 +773,25 @@ export const en: Messages = {
     delete: "Delete fixed bill",
     confirmDelete: "Tap again to delete",
     deleteHint: "Payments that already became expenses stay.",
+  },
+  deleteAccount: {
+    metaTitle: "Delete my account",
+    title: "Delete my account",
+    back: "Back",
+    lead: "This deletes your login and cannot be undone.",
+    aloneTitle: "If you are the only person with a login in the home",
+    aloneBody:
+      "The whole home is deleted for real: expenses, fixed bills, income, payment methods, categories and the change history.",
+    sharedTitle: "If another person in the home already has a login",
+    sharedBody:
+      "The home stays with them. Your name goes away (it becomes Removed person, including on your payment methods) and your trace in the change history is deleted. Expenses stay, because they belong to the home.",
+    exportHint: "Want to keep your data first? Download a copy in My account.",
+    word: "DELETE",
+    confirmLabel: "To confirm, type {word}",
+    wrong: "Type {word} exactly as written to confirm.",
+    submit: "Delete my account forever",
+    confirmSubmit: "Tap again to delete everything",
+    cancel: "Cancel",
   },
   methods: {
     metaTitle: "Payment methods",

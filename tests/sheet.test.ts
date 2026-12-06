@@ -5,6 +5,7 @@ import {
   type RawRow,
   readSheet,
   SHEET_HEADER,
+  SHEET_HEADER_WITH_INSTALLMENTS,
   SHEET_MAX_ROWS,
 } from "@/domain/imports/sheet";
 
@@ -143,6 +144,7 @@ describe("checkRows: cada linha confere com a casa", () => {
           belongsTo: "shared",
           instrumentId: "i-pix",
           description: "Mercado",
+          installments: 1,
         },
       ],
     });
@@ -306,5 +308,50 @@ describe("coluna opcional Tipo: Comum ou Fixa", () => {
       ok: false,
       errors: [{ field: "description" }],
     });
+  });
+});
+
+describe("coluna opcional Parcelas", () => {
+  const HI = SHEET_HEADER_WITH_INSTALLMENTS.join(";");
+  const credit = {
+    ...ctx,
+    creditMethods: new Set(["i-card"]),
+    methods: new Map([...ctx.methods, ["cartao renan", "i-card"]]),
+  };
+
+  it("o cabeçalho com Parcelas é Tipo e Parcelas no fim", () => {
+    expect(HI).toBe("Data;Categoria;Pessoa;Descrição;Valor;Meio;Tipo;Parcelas");
+    const r = ok(`${HI}\n05/12/2026;Lazer;Nós;TV;900,00;Cartão Renan;Comum;3`);
+    expect(r[0]).toMatchObject({ kind: "Comum", installments: "3" });
+  });
+
+  it("parcelas no cartão de crédito entram; vazio e 1 são à vista", () => {
+    const r = checkRows(
+      [
+        row({ method: "Cartão Renan", installments: "3" }),
+        row({ line: 3, method: "Cartão Renan", installments: "" }),
+        row({ line: 4, method: "Pix Renan", installments: "1" }),
+      ],
+      credit,
+    );
+    expect(r.ok && r.items.map((i) => i.installments)).toEqual([3, 1, 1]);
+  });
+
+  it("recusa parcelas fora de 1 a 60, não inteiras ou em meio que não é crédito", () => {
+    for (const installments of ["0", "61", "2,5", "x"]) {
+      const r = checkRows(
+        [row({ method: "Cartão Renan", installments })],
+        credit,
+      );
+      expect(r).toEqual({
+        ok: false,
+        errors: [{ line: 2, field: "installments", value: undefined }],
+      });
+    }
+    const pix = checkRows(
+      [row({ method: "Pix Renan", installments: "2" })],
+      credit,
+    );
+    expect(pix.ok).toBe(false);
   });
 });

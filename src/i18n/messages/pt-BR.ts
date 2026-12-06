@@ -54,6 +54,9 @@ export const ptBR = {
     "bill.month": "Escolha um mês válido; o fim não pode vir antes do início.",
     "bill.date": "Escolha uma data válida.",
     "bill.method": "Escolha como você pagou.",
+    "reset.invalid":
+      "Este link venceu ou já foi usado. Peça um link novo em Esqueci a senha.",
+    "account.confirm": "Digite a palavra de confirmação para excluir.",
     "method.invalid": "Dê um nome de até 40 letras.",
     "method.taken": "Você já tem um meio com esse nome.",
     "method.last": "Precisa ficar pelo menos um meio de pagamento.",
@@ -281,6 +284,25 @@ export const ptBR = {
     noAccount: "Ainda não tem conta?",
     signUpLink: "Criar conta",
   },
+  reset: {
+    forgotLink: "Esqueci a senha",
+    forgotMetaTitle: "Recuperar senha | BROC.",
+    forgotTitle: "Recuperar senha",
+    forgotLead:
+      "Digite seu e-mail. Se houver uma conta, enviamos um link para criar uma senha nova.",
+    email: "E-mail",
+    send: "Enviar link",
+    sent: "Se esse e-mail tiver conta, o link está a caminho. Confira também o spam. O link vale por 1 hora.",
+    backToSignIn: "Voltar para entrar",
+    newMetaTitle: "Senha nova | BROC.",
+    newTitle: "Criar senha nova",
+    password: "Senha nova",
+    passwordHint: "Pelo menos 10 caracteres. Uma frase curta funciona bem.",
+    submit: "Salvar senha nova",
+    invalid:
+      "Este link venceu ou já foi usado. Peça um link novo em Esqueci a senha.",
+    done: "Senha trocada. Entre com a senha nova.",
+  },
   signUp: {
     metaTitle: "Criar conta | BROC.",
     title: "Criar conta",
@@ -288,8 +310,8 @@ export const ptBR = {
     name: "Como você quer ser chamado?",
     email: "E-mail",
     password: "Senha",
-    passwordHint:
-      "Pelo menos 10 caracteres. Uma frase curta funciona bem. Guarde bem: não há como recuperar a senha.",
+    passwordHint: "Pelo menos 10 caracteres. Uma frase curta funciona bem.",
+    noRecovery: "Guarde bem: ainda não há como recuperar a senha.",
     submit: "Criar conta",
     hasAccount: "Já tem conta?",
     signInLink: "Entrar",
@@ -327,15 +349,15 @@ export const ptBR = {
     },
     keep: {
       h: "Por quanto tempo guardamos",
-      p: "Enquanto a sua conta existir. Um gasto apagado fica marcado como apagado, para dar para desfazer, e some junto com a conta quando você pede a exclusão.",
+      p: "Enquanto a sua conta existir. Um gasto apagado fica marcado como apagado, para dar para desfazer. Quando você exclui a conta, os dados são apagados de verdade (veja Seus direitos).",
     },
     rights: {
       h: "Seus direitos",
-      p: "Você pode pedir acesso aos seus dados, correção, uma cópia, ou a exclusão da conta e dos dados. Ainda não há botão para isso no app: o pedido vai direto ao responsável e é atendido em até 15 dias.",
+      p: "Em Minha conta você baixa uma cópia dos seus dados e exclui a conta quando quiser. Se for a única pessoa com login da casa, a casa inteira e o histórico de alterações são apagados. Se outra pessoa da casa já tem login, a casa fica com ela e o seu nome e o seu rastro no histórico são apagados. Para acesso ou correção, o pedido vai ao responsável e é atendido em até 15 dias.",
     },
     contact: {
       h: "Como falar com o responsável",
-      p: "Mande uma mensagem pelo LinkedIn. Para pedir exclusão ou uma cópia, diga o e-mail da conta.",
+      p: "Mande uma mensagem pelo LinkedIn. Para pedir acesso ou correção, diga o e-mail da conta.",
       cta: "Abrir o LinkedIn",
     },
     changes: {
@@ -538,10 +560,11 @@ export const ptBR = {
     warnTitle: "Leia antes de importar",
     warn: [
       "O BROC só aceita um arquivo CSV no padrão dele. Ele não adivinha colunas.",
-      "As colunas precisam estar exatamente nesta ordem: Data, Categoria, Pessoa, Descrição, Valor, Meio. Uma coluna Tipo no fim é opcional.",
+      "As colunas precisam estar exatamente nesta ordem: Data, Categoria, Pessoa, Descrição, Valor, Meio. As colunas Tipo e Parcelas, nesta ordem no fim, são opcionais.",
       "Se uma linha só estiver errada, o BROC não importa nenhuma e mostra o que arrumar: planilha não aceita.",
-      "Entram gastos do dia a dia, num meio de pagamento seu. Compras parceladas não entram.",
+      "Entram gastos num meio de pagamento seu. Parcelado só no cartão de crédito.",
       "Na coluna Tipo, escreva Fixa para uma conta que se repete todo mês (aluguel, internet). Ela vai para Contas fixas, já paga no mês atual e prevista para o próximo. Vazio ou Comum é gasto comum.",
+      "Na coluna Parcelas, escreva de 2 a 60 para uma compra parcelada no cartão de crédito. Vazio ou 1 é à vista, e as parcelas caem nas faturas certas.",
       "Você pode desfazer a importação inteira depois.",
     ],
     template: "Baixar modelo",
@@ -553,7 +576,7 @@ export const ptBR = {
     sheetErrors: {
       empty: "O arquivo está vazio ou só tem o cabeçalho.",
       header:
-        "O cabeçalho não está no padrão. Use exatamente: Data;Categoria;Pessoa;Descrição;Valor;Meio, e Tipo no fim se quiser.",
+        "O cabeçalho não está no padrão. Use exatamente: Data;Categoria;Pessoa;Descrição;Valor;Meio, e Tipo e Parcelas no fim se quiser.",
       columns: "A linha {line} não tem o mesmo número de colunas do cabeçalho.",
       quote: "Na linha {line} há aspas que não fecham.",
       too_many_rows:
@@ -570,6 +593,7 @@ export const ptBR = {
       description:
         "descrição inválida (até 140 letras; em conta fixa, de 1 a 60)",
       kind: "tipo inválido (use Comum ou Fixa)",
+      installments: "parcelas inválidas (de 1 a 60, e só no cartão de crédito)",
     },
     notFound: {
       category:
@@ -618,6 +642,11 @@ export const ptBR = {
     methodsHint: "Adicione, renomeie ou exclua os que você usa.",
     incomeLink: "Receitas previstas",
     incomeHint: "O que você espera receber, para saber se vai sobrar.",
+    privacy: "Seus dados",
+    exportLink: "Baixar meus dados",
+    exportHint: "Uma cópia de tudo da sua casa, em um arquivo JSON.",
+    deleteLink: "Excluir minha conta",
+    deleteHint: "Apaga seu login e os dados, sem volta.",
   },
   vr: {
     metaTitle: "VR e VA",
@@ -738,6 +767,25 @@ export const ptBR = {
     delete: "Excluir conta fixa",
     confirmDelete: "Toque de novo para excluir",
     deleteHint: "Os pagamentos que já viraram gasto continuam.",
+  },
+  deleteAccount: {
+    metaTitle: "Excluir minha conta",
+    title: "Excluir minha conta",
+    back: "Voltar",
+    lead: "Isto apaga seu login e não dá para desfazer.",
+    aloneTitle: "Se você é a única pessoa com login da casa",
+    aloneBody:
+      "A casa inteira é apagada de verdade: gastos, contas fixas, receitas, meios de pagamento, categorias e o histórico de alterações.",
+    sharedTitle: "Se outra pessoa da casa já tem login",
+    sharedBody:
+      "A casa continua com ela. Seu nome some (vira Pessoa removida, inclusive nos seus meios de pagamento) e o seu rastro no histórico de alterações é apagado. Os gastos continuam, porque são da casa.",
+    exportHint: "Quer levar os dados antes? Baixe uma cópia em Minha conta.",
+    word: "EXCLUIR",
+    confirmLabel: "Para confirmar, digite {word}",
+    wrong: "Digite {word} do jeito que está escrito para confirmar.",
+    submit: "Excluir minha conta para sempre",
+    confirmSubmit: "Toque de novo para excluir tudo",
+    cancel: "Cancelar",
   },
   methods: {
     metaTitle: "Meios de pagamento",

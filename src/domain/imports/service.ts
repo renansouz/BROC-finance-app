@@ -82,6 +82,11 @@ async function contextFor(
     categories,
     people: new Map(people.map((p) => [norm(p.displayName), p.memberId])),
     methods: new Map(methods.map((m) => [norm(m.name), m.instrumentId])),
+    creditMethods: new Set(
+      methods
+        .filter((m) => m.instrumentType === "credit_card")
+        .map((m) => m.instrumentId),
+    ),
   };
 }
 
@@ -143,7 +148,7 @@ export async function importSheet(
             belongsTo: item.belongsTo,
             purchaseDate: item.purchaseDate,
             description: item.description,
-            installments: 1,
+            installments: item.installments,
             key: newId(),
           });
           await tx

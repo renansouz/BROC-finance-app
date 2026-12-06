@@ -5,6 +5,7 @@ import { Loading } from "@/components/loading";
 import { Mascot } from "@/components/mascot";
 import { pageMeta } from "@/i18n/meta";
 import { getLocale, getMessages } from "@/i18n/server";
+import { mailEnabled } from "@/lib/auth-server";
 import { SignUpForm } from "./form";
 
 export const generateMetadata = () =>
@@ -34,7 +35,12 @@ async function Content() {
       <Suspense fallback={null}>
         <GoogleButton />
       </Suspense>
-      <SignUpForm copy={m.signUp} common={m.common} errors={m.errors} />
+      <SignUpForm
+        copy={m.signUp}
+        common={m.common}
+        errors={m.errors}
+        recovery={mailEnabled()}
+      />
       <p className="pt-4 text-center text-xs text-muted">
         {m.signUp.privacyLead}{" "}
         <a

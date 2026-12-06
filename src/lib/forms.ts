@@ -621,3 +621,17 @@ export function parseIncomeReceive(
     },
   };
 }
+
+const resetSchema = z.object({
+  token: z.string().min(10, code("password.required")),
+  password: z
+    .string()
+    .min(10, code("password.tooShort"))
+    .max(128, code("password.tooLong")),
+});
+export const parseReset = (f: FormData) =>
+  run(resetSchema, f, ["token", "password"], []);
+
+const forgotSchema = z.object({ email });
+export const parseForgot = (f: FormData) =>
+  run(forgotSchema, f, ["email"], ["email"]);

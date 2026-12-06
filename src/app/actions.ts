@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { validate } from "uuid";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { deleteAccount } from "@/domain/account/service";
 import {
   BenefitError,
   deleteBenefitCredit,
@@ -76,7 +77,7 @@ import {
 import { LANG_COOKIE, type Locale, parseLocale } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 import { parseAuthEnv } from "@/lib/auth-config";
-import { getAuth } from "@/lib/auth-server";
+import { getAuth, mailEnabled } from "@/lib/auth-server";
 import { isValidCalendarDate, toCalendarDate } from "@/lib/dates";
 import {
   afterSignUpPath,
@@ -84,11 +85,13 @@ import {
   parseBill,
   parseBillPayment,
   parseExpense,
+  parseForgot,
   parseIncome,
   parseIncomeReceive,
   parsePayment,
   parsePeople,
   parseProfile,
+  parseReset,
   parseSignIn,
   parseSignUp,
   parseStart,
@@ -1096,4 +1099,84 @@ export async function deleteMethodAction(
     return { formError: "system" };
   }
   redirect("/app/conta/pagamentos");
+}
+
+// ---- Excluir a conta (LGPD) ----
+
+// A pessoa digita a palavra de confirmação (no idioma dela) e o servidor confere de
+// novo: o botão de duplo toque da tela sozinho não basta.
+export async function deleteAccountAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const h = await headers();
+  const session = await getAuth().api.getSession({ headers: h });
+  if (!session) redirect("/entrar");
+  const word = messagesFor(await getLocale()).deleteAccount.word;
+  const typed = String(form.get("confirm") ?? "").trim();
+  if (typed !== word) return { fieldErrors: { confirm: "account.confirm" } };
+  try {
+    await deleteAccount(getDb(), session.user.id);
+  } catch (err) {
+    logUnexpected("excluir-conta", err);
+    return { formError: "system" };
+  }
+  // A sessão já foi apagada junto; isto só limpa o cookie do navegador.
+  try {
+    await getAuth().api.signOut({ headers: h });
+  } catch {}
+  redirect("/");
+}
+
+// ---- Recuperar a senha ----
+
+export type ForgotState = FormState & { sent?: boolean };
+
+// Responde igual exista a conta ou não: a tela nunca confirma se um e-mail tem conta.
+export async function forgotPasswordAction(
+  _: ForgotState,
+  form: FormData,
+): Promise<ForgotState> {
+  if (!mailEnabled()) redirect("/entrar");
+  const parsed = parseForgot(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await getAuth().api.requestPasswordReset({
+      body: {
+        email: parsed.data.email,
+        redirectTo: `${parseAuthEnv(process.env).baseURL}/redefinir-senha`,
+      },
+    });
+  } catch (err) {
+    if (err instanceof APIError && err.statusCode === 429)
+      return {
+        formError: "auth.tooMany",
+        values: { email: parsed.data.email },
+      };
+    logUnexpected("esqueci-senha", err);
+  }
+  return { sent: true };
+}
+
+export async function resetPasswordAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const parsed = parseReset(form);
+  // Token curto demais é link quebrado, não erro de senha.
+  if (!parsed.ok && parsed.fieldErrors.token)
+    return { formError: "reset.invalid" };
+  if (!parsed.ok) return { fieldErrors: parsed.fieldErrors };
+  try {
+    await getAuth().api.resetPassword({
+      body: { newPassword: parsed.data.password, token: parsed.data.token },
+    });
+  } catch (err) {
+    if (err instanceof APIError && err.statusCode === 400)
+      return { formError: "reset.invalid" };
+    logUnexpected("redefinir-senha", err);
+    return { formError: "system" };
+  }
+  redirect("/entrar?senha=1");
 }

@@ -20,6 +20,8 @@ export function createAuth(
     baseURL: string;
     quiet?: boolean;
     google?: { clientId: string; clientSecret: string };
+    // Sem isto, não há "esqueci a senha". Recebe o e-mail da pessoa e o link pronto.
+    sendResetPassword?: (data: { email: string; url: string }) => Promise<void>;
   },
   plugins: BetterAuthPlugin[] = [],
 ) {
@@ -40,6 +42,20 @@ export function createAuth(
       enabled: true,
       minPasswordLength: 10,
       maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      ...(config.sendResetPassword
+        ? {
+            sendResetPassword: async ({
+              user,
+              url,
+            }: {
+              user: { email: string };
+              url: string;
+            }) => {
+              await config.sendResetPassword?.({ email: user.email, url });
+            },
+          }
+        : {}),
     },
     // Login com Google: só existe quando as duas chaves estão no ambiente.
     // Pede apenas o básico (e-mail e nome); nenhum acesso a dados do Google.

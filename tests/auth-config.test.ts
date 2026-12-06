@@ -38,4 +38,17 @@ describe("parseAuthEnv", () => {
       parseAuthEnv({ ...ok, BETTER_AUTH_URL: "isto-nao-e-url" }),
     ).toThrow();
   });
+
+  it("e-mail só liga com a chave e o remetente juntos", () => {
+    expect(parseAuthEnv(ok).mail).toBeUndefined();
+    expect(
+      parseAuthEnv({
+        ...ok,
+        RESEND_API_KEY: "re_x",
+        MAIL_FROM: "BROC <a@b.com>",
+      }).mail,
+    ).toEqual({ apiKey: "re_x", from: "BROC <a@b.com>" });
+    expect(() => parseAuthEnv({ ...ok, RESEND_API_KEY: "re_x" })).toThrow();
+    expect(() => parseAuthEnv({ ...ok, MAIL_FROM: "a@b.com" })).toThrow();
+  });
 });

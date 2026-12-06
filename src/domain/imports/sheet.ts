@@ -1,3 +1,4 @@
+import { MAX_INSTALLMENTS } from "@/domain/credit/installments";
 import { isValidCalendarDate } from "@/lib/dates";
 import { parseMoneyInput } from "@/lib/money";
 
@@ -16,6 +17,12 @@ export const SHEET_HEADER = [
 // A coluna Tipo é opcional e vem sempre no fim: Comum (o padrão) ou Fixa. Linha Fixa
 // vira conta fixa da casa; o nome da conta é a descrição.
 export const SHEET_HEADER_WITH_KIND = [...SHEET_HEADER, "Tipo"] as const;
+// Parcelas também é opcional e vem depois de Tipo: compra no cartão de crédito em 1 a 60
+// vezes. Vazio ou 1 é à vista.
+export const SHEET_HEADER_WITH_INSTALLMENTS = [
+  ...SHEET_HEADER_WITH_KIND,
+  "Parcelas",
+] as const;
 export const BILL_NAME_MAX = 60;
 export const SHEET_MAX_ROWS = 2000;
 export const SHEET_MAX_BYTES = 512 * 1024;
@@ -29,6 +36,7 @@ export type RawRow = {
   amount: string;
   method: string;
   kind?: string; // só quando a planilha tem a coluna Tipo
+  installments?: string; // só quando a planilha tem a coluna Parcelas
 };
 
 export type SheetError =
@@ -81,13 +89,22 @@ export function readSheet(raw: string): ReadResult {
   const lines = text.split(/\r?\n/);
   const headerAt = lines.findIndex((l) => l.trim() !== "");
   const headerLine = lines[headerAt] ?? "";
-  const withKind = [";", ","].find((s) =>
-    sameHeader(splitLine(headerLine, s), SHEET_HEADER_WITH_KIND),
-  );
-  const sep =
-    withKind ?? [";", ","].find((s) => sameHeader(splitLine(headerLine, s)));
+  // O cabeçalho mais longo que casar vale: com Parcelas, com Tipo ou o básico.
+  const layouts = [
+    SHEET_HEADER_WITH_INSTALLMENTS,
+    SHEET_HEADER_WITH_KIND,
+    SHEET_HEADER,
+  ] as readonly (readonly string[])[];
+  let sep: string | undefined;
+  let width = 0;
+  for (const layout of layouts) {
+    sep = [";", ","].find((s) => sameHeader(splitLine(headerLine, s), layout));
+    if (sep) {
+      width = layout.length;
+      break;
+    }
+  }
   if (!sep) return { ok: false, error: "header" };
-  const width = withKind ? SHEET_HEADER_WITH_KIND.length : SHEET_HEADER.length;
   const rows: RawRow[] = [];
   for (let i = headerAt + 1; i < lines.length; i++) {
     const line = lines[i] ?? "";
@@ -96,7 +113,7 @@ export function readSheet(raw: string): ReadResult {
     if (cols === null) return { ok: false, error: "quote", line: i + 1 };
     if (cols.length !== width)
       return { ok: false, error: "columns", line: i + 1 };
-    const [date, category, person, description, amount, method, kind] =
+    const [date, category, person, description, amount, method, kind, parcels] =
       cols.map((c) => c.trim()) as [
         string,
         string,
@@ -104,6 +121,7 @@ export function readSheet(raw: string): ReadResult {
         string,
         string,
         string,
+        string | undefined,
         string | undefined,
       ];
     rows.push({
@@ -115,6 +133,7 @@ export function readSheet(raw: string): ReadResult {
       amount,
       method,
       ...(kind === undefined ? {} : { kind }),
+      ...(parcels === undefined ? {} : { installments: parcels }),
     });
   }
   if (rows.length === 0) return { ok: false, error: "empty" };
@@ -138,6 +157,7 @@ export type CheckContext = {
   categories: Map<string, string>; // nome normalizado -> id
   people: Map<string, string>; // nome normalizado -> id do membro
   methods: Map<string, string>; // nome normalizado do meio de quem importa -> id
+  creditMethods?: Set<string>; // ids dos meios que são cartão de crédito
 };
 
 export type ImportItem = {
@@ -149,6 +169,7 @@ export type ImportItem = {
   instrumentId: string;
   description?: string;
   fixed?: true; // linha do tipo Fixa: vira conta fixa
+  installments: number; // 1 = à vista
 };
 
 export type RowField =
@@ -158,7 +179,8 @@ export type RowField =
   | "amount"
   | "method"
   | "description"
-  | "kind";
+  | "kind"
+  | "installments";
 // value: o texto da planilha que não foi achado (categoria, pessoa ou meio).
 export type RowError = { line: number; field: RowField; value?: string };
 export type CheckResult =
@@ -204,6 +226,20 @@ export function checkRows(rows: RawRow[], ctx: CheckContext): CheckResult {
     if (r.description.length > (fixed ? BILL_NAME_MAX : 140))
       bad("description");
     if (fixed && r.description === "") bad("description");
+    // Parcelas: vazio é à vista; de 2 a 60 só no cartão de crédito.
+    const rawParcels = (r.installments ?? "").trim();
+    const parcels =
+      rawParcels === ""
+        ? 1
+        : /^\d{1,2}$/.test(rawParcels)
+          ? Number(rawParcels)
+          : 0;
+    if (
+      parcels < 1 ||
+      parcels > MAX_INSTALLMENTS ||
+      (parcels > 1 && !(instrumentId && ctx.creditMethods?.has(instrumentId)))
+    )
+      bad("installments");
     if (
       errors.length === before &&
       purchaseDate &&
@@ -220,6 +256,7 @@ export function checkRows(rows: RawRow[], ctx: CheckContext): CheckResult {
         belongsTo,
         instrumentId,
         description: r.description || undefined,
+        installments: parcels,
         ...(fixed ? { fixed: true as const } : {}),
       });
     }
