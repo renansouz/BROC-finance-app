@@ -162,6 +162,12 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
           {m.bills.link}
         </Link>
         <Link
+          href="/app/receitas"
+          className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+        >
+          {m.income.link}
+        </Link>
+        <Link
           href="/app/faturas"
           className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
         >

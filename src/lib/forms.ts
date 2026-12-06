@@ -334,6 +334,8 @@ export function parseStatementPayment(
 }
 
 export type BillData = {
+  amountKind: "fixed" | "variable";
+  instrumentId?: string;
   name: string;
   amountMinor: number;
   categoryId: string;
@@ -343,6 +345,7 @@ export type BillData = {
   endMonth?: string;
 };
 type BillField =
+  | "instrumentId"
   | "name"
   | "amount"
   | "categoryId"
@@ -363,6 +366,10 @@ export function parseBill(form: FormData): FormResult<BillData, BillField> {
     dueDay: text(form, "dueDay"),
     startMonth: text(form, "startMonth"),
     endMonth: text(form, "endMonth"),
+    amountKind: (text(form, "amountKind") === "variable"
+      ? "variable"
+      : "fixed") as "fixed" | "variable",
+    instrumentId: text(form, "instrumentId"),
   };
   const fieldErrors: Partial<Record<BillField, ErrorCode>> = {};
   const money = parseMoneyInput(raw.amount);
@@ -381,6 +388,8 @@ export function parseBill(form: FormData): FormResult<BillData, BillField> {
     fieldErrors.belongsTo = "bill.invalid";
   }
   if (day < 1 || day > 31) fieldErrors.dueDay = "bill.day";
+  if (raw.instrumentId !== "" && !validate(raw.instrumentId))
+    fieldErrors.instrumentId = "bill.method";
   if (!MONTH.test(raw.startMonth)) fieldErrors.startMonth = "bill.month";
   if (
     raw.endMonth !== "" &&
@@ -396,6 +405,8 @@ export function parseBill(form: FormData): FormResult<BillData, BillField> {
     data: {
       name: raw.name,
       amountMinor: money.cents,
+      amountKind: raw.amountKind,
+      ...(raw.instrumentId ? { instrumentId: raw.instrumentId } : {}),
       categoryId: raw.categoryId,
       belongsTo: raw.belongsTo,
       dueDay: day,
@@ -511,4 +522,102 @@ export function parseProfile(
   if (Object.keys(fieldErrors).length > 0)
     return { ok: false, fieldErrors, values: { name } };
   return { ok: true, data: { name, avatar } };
+}
+
+export type IncomeData = {
+  name: string;
+  amountMinor: number;
+  belongsTo: string;
+  receiveDay: number;
+  startMonth: string;
+  endMonth?: string;
+};
+type IncomeField =
+  | "name"
+  | "amount"
+  | "belongsTo"
+  | "receiveDay"
+  | "startMonth"
+  | "endMonth";
+
+// Receita prevista: nome, valor, de quem é, dia em que costuma receber e meses.
+export function parseIncome(
+  form: FormData,
+): FormResult<IncomeData, IncomeField> {
+  const raw = {
+    name: text(form, "name").trim(),
+    amount: text(form, "amount"),
+    belongsTo: text(form, "belongsTo") || "shared",
+    receiveDay: text(form, "receiveDay"),
+    startMonth: text(form, "startMonth"),
+    endMonth: text(form, "endMonth"),
+  };
+  const fieldErrors: Partial<Record<IncomeField, ErrorCode>> = {};
+  const money = parseMoneyInput(raw.amount);
+  const day = /^\d{1,2}$/.test(raw.receiveDay) ? Number(raw.receiveDay) : 0;
+  if (raw.name.length < 1 || raw.name.length > 60)
+    fieldErrors.name = "income.name";
+  if (!money.ok || money.cents <= 0) fieldErrors.amount = "income.amount";
+  if (
+    !(
+      raw.belongsTo === "shared" ||
+      raw.belongsTo === "me" ||
+      validate(raw.belongsTo)
+    )
+  )
+    fieldErrors.belongsTo = "income.invalid";
+  if (day < 1 || day > 31) fieldErrors.receiveDay = "income.day";
+  if (!MONTH.test(raw.startMonth)) fieldErrors.startMonth = "income.month";
+  if (
+    raw.endMonth !== "" &&
+    (!MONTH.test(raw.endMonth) || raw.endMonth < raw.startMonth)
+  )
+    fieldErrors.endMonth = "income.month";
+  if (Object.keys(fieldErrors).length > 0 || !money.ok)
+    return { ok: false, fieldErrors, values: raw };
+  return {
+    ok: true,
+    data: {
+      name: raw.name,
+      amountMinor: money.cents,
+      belongsTo: raw.belongsTo,
+      receiveDay: day,
+      startMonth: raw.startMonth,
+      ...(raw.endMonth ? { endMonth: raw.endMonth } : {}),
+    },
+  };
+}
+
+export type IncomeReceiveData = {
+  plannedId: string;
+  amountMinor: number;
+  receivedDate: string;
+};
+type IncomeReceiveField = "amount" | "receivedDate" | "plannedId";
+
+// Marcar "recebi": valor real e data.
+export function parseIncomeReceive(
+  form: FormData,
+): FormResult<IncomeReceiveData, IncomeReceiveField> {
+  const raw = {
+    plannedId: text(form, "plannedId"),
+    amount: text(form, "amount"),
+    receivedDate: text(form, "receivedDate"),
+  };
+  const fieldErrors: Partial<Record<IncomeReceiveField, ErrorCode>> = {};
+  const money = parseMoneyInput(raw.amount);
+  if (!money.ok || money.cents <= 0) fieldErrors.amount = "income.amount";
+  if (!isValidCalendarDate(raw.receivedDate))
+    fieldErrors.receivedDate = "income.date";
+  if (!validate(raw.plannedId)) fieldErrors.plannedId = "income.invalid";
+  if (Object.keys(fieldErrors).length > 0 || !money.ok)
+    return { ok: false, fieldErrors, values: raw };
+  return {
+    ok: true,
+    data: {
+      plannedId: raw.plannedId,
+      amountMinor: money.cents,
+      receivedDate: raw.receivedDate,
+    },
+  };
 }

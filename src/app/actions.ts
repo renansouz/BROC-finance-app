@@ -4,6 +4,7 @@ import { APIError } from "better-auth/api";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { validate } from "uuid";
+import { z } from "zod";
 import { getDb } from "@/db/client";
 import {
   BenefitError,
@@ -44,6 +45,15 @@ import {
 import { ImportError, importSheet, undoImport } from "@/domain/imports/service";
 import { SHEET_MAX_BYTES } from "@/domain/imports/sheet";
 import {
+  createIncome,
+  deleteIncome,
+  IncomeError,
+  receiveIncome,
+  setIncomeSkipped,
+  undoIncomeReceived,
+  updateIncome,
+} from "@/domain/income/service";
+import {
   acceptInvite,
   createInvite,
   InviteError,
@@ -51,7 +61,13 @@ import {
 } from "@/domain/invites/service";
 import { LedgerError } from "@/domain/ledger/service";
 import { getUserLocale, setUserLocale } from "@/domain/locale/service";
-import { createPaymentMethods } from "@/domain/payments/service";
+import { paymentKinds } from "@/domain/payments/kinds";
+import {
+  createPaymentMethods,
+  deletePaymentMethod,
+  PaymentError,
+  renamePaymentMethod,
+} from "@/domain/payments/service";
 import {
   defaultCategoryNamesAllLocales,
   type ErrorCode,
@@ -68,6 +84,8 @@ import {
   parseBill,
   parseBillPayment,
   parseExpense,
+  parseIncome,
+  parseIncomeReceive,
   parsePayment,
   parsePeople,
   parseProfile,
@@ -517,6 +535,8 @@ export async function createBillAction(
     );
   } catch (err) {
     const values = formValues(form);
+    if (err instanceof BillError && err.code === "instrument_not_yours")
+      return { fieldErrors: { instrumentId: "bill.method" }, values };
     if (err instanceof ExpenseError && err.code === "shared_needs_family")
       return { fieldErrors: { belongsTo: "bill.invalid" }, values };
     logUnexpected("criar-conta-fixa", err);
@@ -525,7 +545,7 @@ export async function createBillAction(
   redirect("/app/contas?criada=1");
 }
 
-// Alterar uma conta fixa (só quem criou).
+// Alterar uma conta fixa (qualquer pessoa da casa se é da casa; senão, a dona).
 export async function updateBillAction(
   _: FormState,
   form: FormData,
@@ -544,8 +564,10 @@ export async function updateBillAction(
       toCalendarDate(new Date(), house.timezone),
     );
   } catch (err) {
-    if (err instanceof BillError) redirect("/app/contas");
     const values = formValues(form);
+    if (err instanceof BillError && err.code === "instrument_not_yours")
+      return { fieldErrors: { instrumentId: "bill.method" }, values };
+    if (err instanceof BillError) redirect("/app/contas");
     if (err instanceof ExpenseError && err.code === "shared_needs_family")
       return { fieldErrors: { belongsTo: "bill.invalid" }, values };
     logUnexpected("alterar-conta-fixa", err);
@@ -871,4 +893,207 @@ export async function removeCategoryAction(
     return { formError: "system" };
   }
   redirect(categoryBack(form));
+}
+
+// ---- Receitas previstas ----
+
+export async function createIncomeAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const parsed = parseIncome(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await createIncome(
+      getDb(),
+      billActor(house),
+      parsed.data,
+      toCalendarDate(new Date(), house.timezone),
+    );
+  } catch (err) {
+    const values = formValues(form);
+    if (err instanceof ExpenseError && err.code === "shared_needs_family")
+      return { fieldErrors: { belongsTo: "income.invalid" }, values };
+    logUnexpected("criar-receita", err);
+    return { formError: "system", values };
+  }
+  redirect("/app/receitas?criada=1");
+}
+
+export async function updateIncomeAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const id = form.get("id")?.toString() ?? "";
+  const parsed = parseIncome(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await updateIncome(
+      getDb(),
+      billActor(house),
+      id,
+      parsed.data,
+      toCalendarDate(new Date(), house.timezone),
+    );
+  } catch (err) {
+    if (err instanceof IncomeError) redirect("/app/receitas");
+    const values = formValues(form);
+    if (err instanceof ExpenseError && err.code === "shared_needs_family")
+      return { fieldErrors: { belongsTo: "income.invalid" }, values };
+    logUnexpected("alterar-receita", err);
+    return { formError: "system", values };
+  }
+  redirect("/app/receitas?atualizada=1");
+}
+
+export async function deleteIncomeAction(form: FormData) {
+  const house = await sessionHouse("done");
+  try {
+    await deleteIncome(
+      getDb(),
+      billActor(house),
+      form.get("id")?.toString() ?? "",
+    );
+  } catch (err) {
+    if (!(err instanceof IncomeError)) logUnexpected("excluir-receita", err);
+    redirect("/app/receitas");
+  }
+  redirect("/app/receitas?excluida=1");
+}
+
+export async function receiveIncomeAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const parsed = parseIncomeReceive(form);
+  if (!parsed.ok)
+    return { fieldErrors: parsed.fieldErrors, values: parsed.values };
+  try {
+    await receiveIncome(getDb(), billActor(house), parsed.data);
+  } catch (err) {
+    if (err instanceof IncomeError) redirect("/app/receitas");
+    logUnexpected("receber-receita", err);
+    return { formError: "system", values: formValues(form) };
+  }
+  redirect("/app/receitas?recebida=1");
+}
+
+// Pular o mês ("skipped=1"), voltar a prever ("0") ou desfazer o "recebi" ("undo").
+export async function incomeStateAction(form: FormData) {
+  const house = await sessionHouse("done");
+  const id = form.get("plannedId")?.toString() ?? "";
+  const action = form.get("state")?.toString();
+  try {
+    if (action === "undo")
+      await undoIncomeReceived(getDb(), billActor(house), id);
+    else await setIncomeSkipped(getDb(), billActor(house), id, action === "1");
+  } catch (err) {
+    if (!(err instanceof IncomeError)) logUnexpected("estado-receita", err);
+  }
+  redirect("/app/receitas");
+}
+
+// ---- Meios de pagamento (Minha conta e o "+" da tela de lançar) ----
+
+export type AddMethodResult =
+  | { ok: true; id: string; name: string; credit: boolean }
+  | { ok: false; error: ErrorCode };
+
+// Chamado direto pelo cliente (sem redirecionar): a tela de lançar continua aberta.
+export async function addMethodAction(input: {
+  name: string;
+  kind: string;
+  payer: string;
+  closingDay?: number;
+  dueDay?: number;
+}): Promise<AddMethodResult> {
+  const house = await sessionHouse("done");
+  const kind = paymentKinds.find((k) => k === input.kind);
+  const payer = input.payer === "shared" ? "shared" : "me";
+  const name = String(input.name ?? "").trim();
+  if (!kind || name.length < 1 || name.length > 40)
+    return { ok: false, error: "method.invalid" };
+  if (kind === "credit" && (!input.closingDay || !input.dueDay))
+    return { ok: false, error: "method.days" };
+  try {
+    const [id] = await createPaymentMethods(
+      getDb(),
+      house.workspaceId,
+      house.memberId,
+      {
+        items: [
+          {
+            name,
+            kind,
+            payer,
+            ...(kind === "credit"
+              ? { closingDay: input.closingDay, dueDay: input.dueDay }
+              : {}),
+          },
+        ],
+      },
+    );
+    return { ok: true, id: id as string, name, credit: kind === "credit" };
+  } catch (err) {
+    if (err instanceof PaymentError || err instanceof z.ZodError)
+      return { ok: false, error: "method.invalid" };
+    logUnexpected("meio-adicionar", err);
+    return { ok: false, error: "system" };
+  }
+}
+
+function methodError(err: unknown): ErrorCode | null {
+  if (err instanceof z.ZodError) return "method.invalid";
+  if (!(err instanceof PaymentError)) return null;
+  if (err.code === "name_taken") return "method.taken";
+  if (err.code === "last_method") return "method.last";
+  if (err.code === "method_not_found") return "method.gone";
+  return "method.invalid";
+}
+
+export async function renameMethodAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  const name = String(form.get("name") ?? "");
+  try {
+    await renamePaymentMethod(
+      getDb(),
+      billActor(house),
+      String(form.get("id") ?? ""),
+      name,
+    );
+  } catch (err) {
+    const code = methodError(err);
+    if (code) return { fieldErrors: { name: code }, values: { name } };
+    logUnexpected("meio-renomear", err);
+    return { formError: "system", values: { name } };
+  }
+  redirect("/app/conta/pagamentos");
+}
+
+export async function deleteMethodAction(
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const house = await sessionHouse("done");
+  try {
+    await deletePaymentMethod(
+      getDb(),
+      billActor(house),
+      String(form.get("id") ?? ""),
+    );
+  } catch (err) {
+    const code = methodError(err);
+    if (code) return { formError: code };
+    logUnexpected("meio-excluir", err);
+    return { formError: "system" };
+  }
+  redirect("/app/conta/pagamentos");
 }

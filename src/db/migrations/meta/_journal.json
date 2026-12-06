@@ -120,6 +120,13 @@
       "when": 1796413282314,
       "tag": "0016_grant_app_role",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796562798473,
+      "tag": "0017_bills_variable_and_income",
+      "breakpoints": true
     }
   ]
 }

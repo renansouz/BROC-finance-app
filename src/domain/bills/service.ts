@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { validate } from "uuid";
 import { z } from "zod";
 import {
@@ -47,6 +47,7 @@ const billInput = z
   .strictObject({
     name: z.string().trim().min(1).max(60),
     amountMinor: z.number().int().positive(),
+    amountKind: z.enum(["fixed", "variable"]).default("fixed"),
     categoryId: id,
     instrumentId: id.optional(),
     belongsTo: z.union([z.literal("shared"), z.literal("me"), id]),
@@ -62,14 +63,24 @@ export type BillInput = z.infer<typeof billInput>;
 
 const monthOf = (date: string) => date.slice(0, 7);
 
-// Cria o previsto que falta (mês atual e seguinte), sem mexer no que já existe.
+// Quantos meses à frente o previsto pode ser gerado a pedido (Resumo de um mês futuro).
+const MAX_AHEAD_MONTHS = 12;
+
+// Cria o previsto que falta (mês atual e seguinte, ou até throughMonth quando é
+// maior), sem mexer no que já existe.
 export async function ensureBillsIn(
   tx: Tx,
   workspaceId: string,
   today: string,
+  throughMonth?: string,
 ) {
   const from = monthOf(today);
-  const to = monthOf(addMonths(`${from}-01`, 1));
+  const next = monthOf(addMonths(`${from}-01`, 1));
+  const limit = monthOf(addMonths(`${from}-01`, MAX_AHEAD_MONTHS));
+  const wanted =
+    throughMonth && month.safeParse(throughMonth).success ? throughMonth : next;
+  const cap = [wanted, limit].sort()[0] as string;
+  const to = [cap, next].sort().at(-1) as string;
   const rules = await tx
     .select()
     .from(recurrenceRules)
@@ -95,9 +106,14 @@ export async function ensureBillsIn(
   await tx.insert(plannedBills).values(rows).onConflictDoNothing();
 }
 
-export function ensureBills(db: Db, workspaceId: string, today: string) {
+export function ensureBills(
+  db: Db,
+  workspaceId: string,
+  today: string,
+  throughMonth?: string,
+) {
   return withWorkspace(db, workspaceId, (tx) =>
-    ensureBillsIn(tx, workspaceId, today),
+    ensureBillsIn(tx, workspaceId, today, throughMonth),
   );
 }
 
@@ -133,6 +149,7 @@ export async function createBill(
       workspaceId: actor.workspaceId,
       name: data.name,
       amountMinor: data.amountMinor,
+      amountKind: data.amountKind,
       categoryId: data.categoryId,
       instrumentId: data.instrumentId ?? null,
       ownership: owner.ownership,
@@ -158,6 +175,7 @@ export async function listBills(tx: Tx, m: string) {
       dueDate: plannedBills.dueDate,
       amountMinor: plannedBills.amountMinor,
       status: plannedBills.status,
+      amountKind: recurrenceRules.amountKind,
       categoryId: recurrenceRules.categoryId,
       categoryKey: categories.systemKey,
       categoryName: categories.name,
@@ -204,6 +222,9 @@ export async function payBill(
         id: plannedBills.id,
         status: plannedBills.status,
         transactionId: plannedBills.transactionId,
+        month: plannedBills.month,
+        ruleId: plannedBills.ruleId,
+        amountKind: recurrenceRules.amountKind,
         name: recurrenceRules.name,
         categoryId: recurrenceRules.categoryId,
         ownership: recurrenceRules.ownership,
@@ -258,6 +279,12 @@ export async function payBill(
         throw new BillError("instrument_not_yours");
       throw err;
     }
+    // O gasto conta no mês do vencimento, mesmo pago antes: o Resumo do mês bate com
+    // a lista de contas dele.
+    await tx
+      .update(transactions)
+      .set({ competenceMonth: bill.month })
+      .where(eq(transactions.id, expense.id));
     await tx
       .update(plannedBills)
       .set({
@@ -266,6 +293,24 @@ export async function payBill(
         amountMinor: data.amountMinor,
       })
       .where(eq(plannedBills.id, bill.id));
+    // Valor variável: o último valor pago vira o previsto dos meses que ainda faltam.
+    if (bill.amountKind === "variable") {
+      await tx
+        .update(recurrenceRules)
+        .set({ amountMinor: data.amountMinor })
+        .where(eq(recurrenceRules.id, bill.ruleId));
+      await tx
+        .update(plannedBills)
+        .set({ amountMinor: data.amountMinor })
+        .where(
+          and(
+            eq(plannedBills.ruleId, bill.ruleId),
+            eq(plannedBills.status, "planned"),
+            gt(plannedBills.month, bill.month),
+            isNull(plannedBills.deletedAt),
+          ),
+        );
+    }
     return expense;
   });
 }
@@ -294,21 +339,38 @@ export async function setBillSkipped(
   });
 }
 
-// Só quem criou altera ou exclui a regra (como o gasto).
+// Quem pode alterar ou excluir a regra: qualquer pessoa da casa se a conta é da casa
+// (compartilhada); se é de uma pessoa, ela e quem a criou.
+export function canChangeRule(
+  rule: {
+    ownership: string;
+    ownerMemberId: string | null;
+    registeredByMemberId: string;
+  },
+  memberId: string,
+) {
+  return (
+    rule.ownership === "shared" ||
+    rule.ownerMemberId === memberId ||
+    rule.registeredByMemberId === memberId
+  );
+}
+
 async function ownRule(tx: Tx, actor: Actor, ruleId: string) {
   if (!validate(ruleId)) throw new BillError("bill_not_found");
   const [rule] = await tx
-    .select({ id: recurrenceRules.id })
+    .select({
+      ownership: recurrenceRules.ownership,
+      ownerMemberId: recurrenceRules.ownerMemberId,
+      registeredByMemberId: recurrenceRules.registeredByMemberId,
+    })
     .from(recurrenceRules)
     .where(
-      and(
-        eq(recurrenceRules.id, ruleId),
-        eq(recurrenceRules.registeredByMemberId, actor.memberId),
-        isNull(recurrenceRules.deletedAt),
-      ),
+      and(eq(recurrenceRules.id, ruleId), isNull(recurrenceRules.deletedAt)),
     )
     .limit(1);
-  if (!rule) throw new BillError("bill_not_found");
+  if (!rule || !canChangeRule(rule, actor.memberId))
+    throw new BillError("bill_not_found");
 }
 
 // Mudar a regra muda o previsto que ainda não foi pago nem pulado; o que já foi pago
@@ -330,6 +392,7 @@ export async function updateBill(
       .set({
         name: data.name,
         amountMinor: data.amountMinor,
+        amountKind: data.amountKind,
         categoryId: data.categoryId,
         instrumentId: data.instrumentId ?? null,
         ownership: owner.ownership,
@@ -395,21 +458,17 @@ export async function deleteBill(db: Db, actor: Actor, ruleId: string) {
   });
 }
 
-// Uma regra para o formulário de edição, só para quem criou.
+// Uma regra para o formulário de edição, para quem pode alterá-la.
 export async function getBill(tx: Tx, memberId: string, ruleId: string) {
   if (!validate(ruleId)) return null;
   const [r] = await tx
     .select()
     .from(recurrenceRules)
     .where(
-      and(
-        eq(recurrenceRules.id, ruleId),
-        eq(recurrenceRules.registeredByMemberId, memberId),
-        isNull(recurrenceRules.deletedAt),
-      ),
+      and(eq(recurrenceRules.id, ruleId), isNull(recurrenceRules.deletedAt)),
     )
     .limit(1);
-  if (!r) return null;
+  if (!r || !canChangeRule(r, memberId)) return null;
   const belongsTo =
     r.ownership === "shared"
       ? "shared"
@@ -420,6 +479,7 @@ export async function getBill(tx: Tx, memberId: string, ruleId: string) {
     id: r.id,
     name: r.name,
     amountMinor: r.amountMinor,
+    amountKind: r.amountKind as "fixed" | "variable",
     categoryId: r.categoryId,
     instrumentId: r.instrumentId,
     belongsTo,

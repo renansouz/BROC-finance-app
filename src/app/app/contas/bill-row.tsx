@@ -16,6 +16,9 @@ type Props = {
   amountInput: string; // valor previsto, para o campo ("1.500,00")
   status: "planned" | "paid" | "skipped";
   canEdit: boolean;
+  overdue: boolean;
+  estimated: boolean;
+  defaultMethod: string;
   today: string;
   methods: { value: string; label: string }[];
   copy: Messages["bills"];
@@ -52,12 +55,15 @@ export function BillRow(p: Props) {
           </span>
           <span className="truncate text-sm text-muted">
             {p.dueLabel} · {badge}
+            {p.overdue ? ` · ${p.copy.overdue}` : ""}
           </span>
         </div>
         <span
           className={`shrink-0 font-semibold tabular-nums ${p.status === "skipped" ? "text-muted line-through" : "text-ink"}`}
         >
-          {p.amountLabel}
+          {p.estimated && p.status === "planned"
+            ? `${p.copy.estimatedShort} ${p.amountLabel}`
+            : p.amountLabel}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-x-4">
@@ -143,7 +149,7 @@ export function BillRow(p: Props) {
               <select
                 id={`from-${p.id}`}
                 name="instrumentId"
-                defaultValue={v.instrumentId ?? p.methods[0]?.value}
+                defaultValue={v.instrumentId ?? p.defaultMethod}
                 className={field}
               >
                 {p.methods.map((m) => (

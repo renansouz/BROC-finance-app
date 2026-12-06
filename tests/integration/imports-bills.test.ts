@@ -118,6 +118,16 @@ describe("importar contas fixas pela coluna Tipo", () => {
     expect((await f.month(f.m1)).totalMinor).toBe(155_000);
   });
 
+  it("valores diferentes entre os meses viram conta de valor variável; um valor só fica fixo", async () => {
+    const f = await family();
+    await f.run(sheetOf(f));
+    const rules = await f.rules();
+    expect(rules.find((x) => x.name === "Aluguel")?.amountKind).toBe(
+      "variable",
+    );
+    expect(rules.find((x) => x.name === "Internet")?.amountKind).toBe("fixed");
+  });
+
   it("o mês atual já vem pago, ligado ao gasto, e o próximo fica previsto", async () => {
     const f = await family();
     await f.run(sheetOf(f));

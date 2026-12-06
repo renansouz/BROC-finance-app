@@ -7,6 +7,7 @@ import { getMessages } from "@/i18n/server";
 import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
+  defaultBillMethod,
   expenseFormData,
   expenseToEdit,
   firstName,
@@ -67,6 +68,14 @@ async function Gate({ params }: Pick<PageProps<"/app/gasto/[id]">, "params">) {
           label: x.name,
           credit: x.instrumentType === "credit_card",
         }))}
+        defaultMethod={defaultBillMethod(data.methods)}
+        family={house.kind === "family"}
+        firstName={firstName(
+          data.people.find((p) => p.memberId === house.memberId)?.displayName ??
+            "",
+        )}
+        payment={m.payment}
+        methodsCopy={m.methods}
         categories={data.categories.map((c) => ({
           value: c.id,
           label: c.systemKey

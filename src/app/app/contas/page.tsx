@@ -4,6 +4,7 @@ import { Notice } from "@/components/notice";
 import { PageShell } from "@/components/page-shell";
 import { PageTitle } from "@/components/page-title";
 import { buttonClass } from "@/components/ui/button";
+import { canChangeRule } from "@/domain/bills/service";
 import { fill } from "@/i18n";
 import { pageMeta } from "@/i18n/meta";
 import { getMessages } from "@/i18n/server";
@@ -13,6 +14,7 @@ import { stepPath } from "@/lib/onboarding";
 import {
   billsFor,
   currentStep,
+  defaultBillMethod,
   expenseFormData,
   requireUser,
   todayIn,
@@ -66,6 +68,15 @@ async function List({
   const plannedTotal = now
     .filter((b) => b.status === "planned")
     .reduce((s, b) => s + b.amountMinor, 0);
+  const paidTotal = now
+    .filter((b) => b.status === "paid")
+    .reduce((s, b) => s + b.amountMinor, 0);
+  const allTotal = now
+    .filter((b) => b.status !== "skipped")
+    .reduce((s, b) => s + b.amountMinor, 0);
+  // Meio que vem marcado ao pagar: o da conta (se é meu), senão um Pix, senão o primeiro.
+  const mine = new Set(methods.map((x) => x.value));
+  const fallbackMethod = defaultBillMethod(data.methods);
   const group = (title: string, rows: typeof now) =>
     rows.length === 0 ? null : (
       <section className="flex flex-col gap-1">
@@ -83,7 +94,14 @@ async function List({
               amountLabel={money(b.amountMinor)}
               amountInput={input(b.amountMinor)}
               status={b.status as "planned" | "paid" | "skipped"}
-              canEdit={b.registeredByMemberId === house.memberId}
+              canEdit={canChangeRule(b, house.memberId)}
+              overdue={b.status === "planned" && b.dueDate < today}
+              estimated={b.amountKind === "variable"}
+              defaultMethod={
+                b.instrumentId && mine.has(b.instrumentId)
+                  ? b.instrumentId
+                  : fallbackMethod
+              }
               today={today}
               methods={methods}
               copy={m.bills}
@@ -107,9 +125,15 @@ async function List({
         </p>
       ) : (
         <div className="flex flex-col gap-4">
-          {plannedTotal > 0 ? (
+          {allTotal > 0 ? (
             <p className="text-sm font-semibold text-ink">
-              {fill(m.bills.totalPlanned, { value: money(plannedTotal) })}
+              {fill(m.bills.totalPaidOf, {
+                paid: money(paidTotal),
+                total: money(allTotal),
+              })}
+              {plannedTotal > 0
+                ? ` · ${fill(m.bills.totalPlanned, { value: money(plannedTotal) })}`
+                : ""}
             </p>
           ) : null}
           {group(

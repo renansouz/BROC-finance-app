@@ -9,7 +9,11 @@ import {
   setBillSkipped,
   updateBill,
 } from "@/domain/bills/service";
-import { listMonth } from "@/domain/expenses/service";
+import {
+  deleteExpense,
+  listMonth,
+  updateExpense,
+} from "@/domain/expenses/service";
 import {
   addPeople,
   createFirstHouse,
@@ -20,6 +24,7 @@ import {
   createPaymentMethods,
   listPaymentMethods,
 } from "@/domain/payments/service";
+import { monthSummary } from "@/domain/reports/month";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -197,7 +202,7 @@ describe("contas fixas (E5)", () => {
     expect((await f.month("2026-12")).items).toHaveLength(1);
   });
 
-  it("só quem criou altera a regra; o previsto muda, o já pago não", async () => {
+  it("o previsto muda quando a regra muda, o já pago não; conta só de uma pessoa, só ela altera", async () => {
     const f = await family();
     const rule = await f.make();
     const [dec] = await f.bills("2026-12");
@@ -211,12 +216,15 @@ describe("contas fixas (E5)", () => {
       dueDay: 15,
       startMonth: "2026-12",
     };
+    const mine = await f.make({ name: "Academia", belongsTo: "me" });
     expect(
-      await codeOf(updateBill(ctx.db, f.nicoleActor, rule.id, change, TODAY)),
+      await codeOf(updateBill(ctx.db, f.nicoleActor, mine.id, change, TODAY)),
     ).toBe("bill_not_found");
     await updateBill(ctx.db, f.actor, rule.id, change, TODAY);
-    const [d2] = await f.bills("2026-12");
-    const [j2] = await f.bills("2027-01");
+    const byName = async (m: string) =>
+      (await f.bills(m)).find((b) => b.name === "Aluguel");
+    const d2 = await byName("2026-12");
+    const j2 = await byName("2027-01");
     expect(d2).toMatchObject({ status: "paid", amountMinor: 150_000 });
     expect(j2).toMatchObject({
       status: "planned",
@@ -253,10 +261,12 @@ describe("contas fixas (E5)", () => {
     const rule = await f.make();
     const [dec] = await f.bills("2026-12");
     await f.pay(dec?.id as string);
-    expect(await codeOf(deleteBill(ctx.db, f.nicoleActor, rule.id))).toBe(
+    const mine = await f.make({ name: "Academia", belongsTo: "me" });
+    expect(await codeOf(deleteBill(ctx.db, f.nicoleActor, mine.id))).toBe(
       "bill_not_found",
     );
     await deleteBill(ctx.db, f.actor, rule.id);
+    await deleteBill(ctx.db, f.actor, mine.id);
     expect(await f.bills("2027-01")).toEqual([]);
     await ensureBills(ctx.db, f.workspaceId, "2027-01-02");
     expect(await f.bills("2027-02")).toEqual([]);
@@ -285,5 +295,141 @@ describe("contas fixas (E5)", () => {
     ]) {
       await expect(f.make(bad)).rejects.toBeDefined();
     }
+  });
+});
+
+describe("contas fixas: correções da revisão (fase 1)", () => {
+  it("excluir o gasto de uma conta paga devolve a conta para 'a pagar', com o valor previsto", async () => {
+    const f = await family();
+    await f.make();
+    const [bill] = await f.bills("2026-12");
+    const paid = await f.pay(bill?.id as string, { amountMinor: 152_300 });
+    expect((await f.bills("2026-12"))[0]?.status).toBe("paid");
+    await deleteExpense(ctx.db, f.actor, paid.id);
+    const [after] = await f.bills("2026-12");
+    expect(after).toMatchObject({ status: "planned", amountMinor: 150_000 });
+    await f.pay(bill?.id as string); // dá para pagar de novo
+    expect((await f.month("2026-12")).items).toHaveLength(1);
+  });
+
+  it("editar o valor do gasto de uma conta paga atualiza a conta e mantém o mês do vencimento", async () => {
+    const f = await family();
+    await f.make();
+    const [jan] = await f.bills("2027-01");
+    const paid = await f.pay(jan?.id as string);
+    const cat = jan?.categoryId as string;
+    await updateExpense(ctx.db, f.actor, paid.id, {
+      amountMinor: 155_000,
+      categoryId: cat,
+      instrumentId: f.pixRenan,
+      belongsTo: "shared",
+      purchaseDate: "2026-12-06",
+      description: "Aluguel",
+      installments: 1,
+    });
+    expect((await f.bills("2027-01"))[0]?.amountMinor).toBe(155_000);
+    expect((await f.month("2027-01")).items).toHaveLength(1);
+    expect((await f.month("2026-12")).items).toHaveLength(0);
+  });
+
+  it("conta paga antes do vencimento conta no mês do vencimento", async () => {
+    const f = await family();
+    await f.make();
+    const [jan] = await f.bills("2027-01");
+    await f.pay(jan?.id as string, { paidDate: "2026-12-04" });
+    expect((await f.month("2026-12")).totalMinor).toBe(0);
+    expect((await f.month("2027-01")).totalMinor).toBe(150_000);
+  });
+
+  it("gera o previsto até o mês pedido (para o Resumo de meses mais à frente)", async () => {
+    const f = await family();
+    await f.make();
+    expect(await f.bills("2027-03")).toEqual([]);
+    await ensureBills(ctx.db, f.workspaceId, TODAY, "2027-03");
+    expect(await f.bills("2027-02")).toHaveLength(1);
+    expect(await f.bills("2027-03")).toHaveLength(1);
+  });
+
+  it("valor variável: pagar atualiza o previsto dos meses seguintes; valor fixo não muda", async () => {
+    const f = await family();
+    await f.make({ name: "Luz", amountKind: "variable", amountMinor: 15_000 });
+    await f.make({ name: "Internet", amountMinor: 10_000 });
+    const dec = await f.bills("2026-12");
+    const luz = dec.find((b) => b.name === "Luz");
+    const net = dec.find((b) => b.name === "Internet");
+    await f.pay(luz?.id as string, { amountMinor: 18_000 });
+    await f.pay(net?.id as string, { amountMinor: 10_500 });
+    const jan = await f.bills("2027-01");
+    expect(jan.find((b) => b.name === "Luz")).toMatchObject({
+      amountMinor: 18_000,
+      amountKind: "variable",
+    });
+    expect(jan.find((b) => b.name === "Internet")).toMatchObject({
+      amountMinor: 10_000,
+      amountKind: "fixed",
+    });
+  });
+
+  it("conta compartilhada: qualquer pessoa da casa edita e exclui; a de uma pessoa só ela", async () => {
+    const f = await family();
+    const shared = await f.make();
+    const mine = await f.make({ name: "Academia", belongsTo: "me" });
+    const cat = (await f.bills("2026-12"))[0]?.categoryId;
+    const change = {
+      name: "Aluguel novo",
+      amountMinor: 151_000,
+      categoryId: cat,
+      belongsTo: "shared",
+      dueDay: 10,
+      startMonth: "2026-12",
+    };
+    await updateBill(ctx.db, f.nicoleActor, shared.id, change, TODAY);
+    expect((await f.bills("2026-12")).map((b) => b.name)).toContain(
+      "Aluguel novo",
+    );
+    expect(
+      await codeOf(
+        updateBill(
+          ctx.db,
+          f.nicoleActor,
+          mine.id,
+          { ...change, belongsTo: "me" },
+          TODAY,
+        ),
+      ),
+    ).toBe("bill_not_found");
+    await deleteBill(ctx.db, f.nicoleActor, shared.id);
+    expect(await codeOf(deleteBill(ctx.db, f.nicoleActor, mine.id))).toBe(
+      "bill_not_found",
+    );
+  });
+
+  it("a conta guarda o meio de pagamento usado como padrão", async () => {
+    const f = await family();
+    await f.make({ instrumentId: f.pixRenan });
+    expect((await f.bills("2026-12"))[0]?.instrumentId).toBe(f.pixRenan);
+    await expect(f.make({ instrumentId: f.pixNicole })).rejects.toMatchObject({
+      code: "instrument_not_yours",
+    });
+  });
+
+  it("o resumo separa o que já foi pago, o que falta e o que venceu", async () => {
+    const f = await family();
+    await f.make({ name: "Aluguel", dueDay: 3 });
+    await f.make({ name: "Luz", dueDay: 20, amountMinor: 20_000 });
+    await f.make({ name: "Net", dueDay: 4, amountMinor: 10_000 });
+    const dec = await f.bills("2026-12");
+    await f.pay(dec.find((b) => b.name === "Aluguel")?.id as string, {
+      amountMinor: 152_000,
+    });
+    const s = await f.read((tx) => monthSummary(tx, "2026-12", TODAY));
+    expect(s.commitments.billsPaidMinor).toBe(152_000);
+    expect(s.commitments.billsMinor).toBe(30_000); // Luz + Net, ainda a pagar
+    expect(s.commitments.billsOverdueMinor).toBe(0);
+    const later = await f.read((tx) =>
+      monthSummary(tx, "2026-12", "2026-12-10"),
+    );
+    expect(later.commitments.billsOverdueMinor).toBe(10_000); // Net venceu dia 4
+    expect(later.commitments.billsOverdueCount).toBe(1);
   });
 });

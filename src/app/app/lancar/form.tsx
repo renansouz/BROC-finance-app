@@ -8,6 +8,7 @@ import {
   type FormState,
   updateExpenseAction,
 } from "@/app/actions";
+import { AddMethod } from "@/components/add-method";
 import { Button } from "@/components/ui/button";
 import { ChipGroup } from "@/components/ui/chip-group";
 import { Field } from "@/components/ui/field";
@@ -30,6 +31,11 @@ export type ExpenseInitial = {
 type Props = {
   today: string;
   methods: MethodOption[];
+  defaultMethod: string;
+  family: boolean;
+  firstName: string;
+  payment: Messages["payment"];
+  methodsCopy: Messages["methods"];
   categories: Option[];
   belongsTo: Option[] | null;
   copy: Messages["expense"];
@@ -42,7 +48,12 @@ type Props = {
 // depois categoria e como pagou. Na família, "de quem é" começa em "Nós".
 export function ExpenseForm({
   today,
-  methods,
+  methods: initialMethods,
+  defaultMethod,
+  family,
+  firstName,
+  payment,
+  methodsCopy,
   categories,
   belongsTo,
   copy,
@@ -57,9 +68,9 @@ export function ExpenseForm({
   useScrollToError(state, formRef);
   const v = { ...initial, ...state.values };
   const [category, setCategory] = useState(v.categoryId ?? "");
-  const [method, setMethod] = useState(
-    v.instrumentId ?? methods[0]?.value ?? "",
-  );
+  // Meios cadastrados aqui mesmo ("+ Novo meio") entram na lista e já ficam escolhidos.
+  const [methods, setMethods] = useState(initialMethods);
+  const [method, setMethod] = useState(v.instrumentId ?? defaultMethod);
   const [owner, setOwner] = useState(
     v.belongsTo ?? (belongsTo ? "shared" : "me"),
   );
@@ -147,6 +158,20 @@ export function ExpenseForm({
           value={method}
           onChange={setMethod}
           error={err("instrumentId")}
+        />
+        <AddMethod
+          family={family}
+          firstName={firstName}
+          payment={payment}
+          copy={methodsCopy}
+          errors={errors}
+          onAdded={(x) => {
+            setMethods((list) => [
+              ...list,
+              { value: x.id, label: x.name, credit: x.credit },
+            ]);
+            setMethod(x.id);
+          }}
         />
         {isCredit ? (
           <div className="flex flex-col gap-1.5">

@@ -99,6 +99,84 @@ async function Summary({
         <p className="text-sm text-on-primary/90">{change}</p>
       </div>
 
+      {s.forecast.hasIncome ? (
+        <section
+          className="mt-4 flex flex-col gap-2 rounded-2xl border-2 border-line bg-surface px-4 py-3"
+          aria-labelledby="prev"
+        >
+          <h2 id="prev" className="text-sm font-semibold text-muted">
+            {m.summary.forecastTitle}
+          </h2>
+          <p
+            className={`font-display text-[clamp(1.4rem,6.5vw,1.9rem)] font-bold tabular-nums ${s.forecast.leftMinor < 0 ? "text-danger" : "text-ink"}`}
+          >
+            {s.forecast.leftMinor === 0
+              ? m.summary.leftZero
+              : fill(
+                  s.forecast.leftMinor > 0
+                    ? m.summary.leftPositive
+                    : m.summary.leftNegative,
+                  { value: money(Math.abs(s.forecast.leftMinor)) },
+                )}
+          </p>
+          <ul className="flex flex-col gap-1 text-sm text-ink">
+            <li className="flex justify-between gap-3">
+              <span>{m.summary.incomeLine}</span>
+              <span className="tabular-nums">
+                {money(s.forecast.incomeMinor)}
+              </span>
+            </li>
+            <li className="flex justify-between gap-3">
+              <span>{m.summary.spentLine}</span>
+              <span className="tabular-nums">
+                − {money(s.forecast.spentMinor)}
+              </span>
+            </li>
+            <li className="flex justify-between gap-3">
+              <span>{m.summary.billsToPayLine}</span>
+              <span className="tabular-nums">
+                − {money(s.forecast.billsToPayMinor)}
+              </span>
+            </li>
+            {s.forecast.installmentsMinor > 0 ? (
+              <li className="flex justify-between gap-3">
+                <span>{m.summary.installmentsLine}</span>
+                <span className="tabular-nums">
+                  − {money(s.forecast.installmentsMinor)}
+                </span>
+              </li>
+            ) : null}
+          </ul>
+          {s.forecast.incomeReceivedMinor > 0 ? (
+            <p className="text-xs text-muted">
+              {fill(m.summary.incomeReceived, {
+                value: money(s.forecast.incomeReceivedMinor),
+              })}
+            </p>
+          ) : null}
+          <p className="text-xs text-muted">{m.summary.forecastNote}</p>
+          <Link
+            href="/app/receitas"
+            className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+          >
+            {m.summary.incomeLink}
+          </Link>
+        </section>
+      ) : isCurrent ? (
+        <section className="mt-4 flex flex-col gap-1 rounded-2xl border-2 border-line bg-surface px-4 py-3">
+          <h2 className="text-base font-bold text-ink">
+            {m.summary.noIncomeTitle}
+          </h2>
+          <p className="text-sm text-muted">{m.summary.noIncomeBody}</p>
+          <Link
+            href="/app/receitas/nova"
+            className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-brand-leaf"
+          >
+            {m.summary.noIncomeCta}
+          </Link>
+        </section>
+      ) : null}
+
       {s.byCategory.length === 0 ? (
         <p className="mt-4 rounded-2xl border-2 border-line bg-surface px-5 py-4 text-base text-muted">
           {m.summary.empty}
@@ -165,23 +243,46 @@ async function Summary({
         <h2 id="comp" className="text-base font-bold text-ink">
           {m.summary.commitments}
         </h2>
-        {s.commitments.totalMinor === 0 ? (
+        {s.commitments.totalMinor === 0 &&
+        s.commitments.billsPaidMinor === 0 ? (
           <p className="rounded-2xl border-2 border-line bg-surface px-5 py-3 text-sm text-muted">
             {m.summary.nothingLeft}
           </p>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-2xl border-2 border-line bg-surface">
             <li className="flex items-center justify-between gap-3 px-4 py-3">
-              <Link
-                href="/app/contas"
-                className="text-base text-ink hover:underline"
-              >
-                {m.summary.billsLeft}
-              </Link>
+              <div className="flex min-w-0 flex-col">
+                <Link
+                  href="/app/contas"
+                  className="text-base text-ink hover:underline"
+                >
+                  {m.summary.billsLeft}
+                </Link>
+                {s.commitments.billsOverdueCount > 0 ? (
+                  <span className="text-sm font-semibold text-danger">
+                    {fill(m.summary.billsOverdue, {
+                      value: money(s.commitments.billsOverdueMinor),
+                    })}
+                  </span>
+                ) : null}
+              </div>
               <span className="font-semibold text-ink tabular-nums">
                 {money(s.commitments.billsMinor)}
               </span>
             </li>
+            {s.commitments.billsPaidMinor > 0 ? (
+              <li className="flex items-center justify-between gap-3 px-4 py-3">
+                <Link
+                  href="/app/contas"
+                  className="text-base text-ink hover:underline"
+                >
+                  {m.summary.billsPaid}
+                </Link>
+                <span className="font-semibold text-ink tabular-nums">
+                  {money(s.commitments.billsPaidMinor)}
+                </span>
+              </li>
+            ) : null}
             <li className="flex items-center justify-between gap-3 px-4 py-3">
               <Link
                 href="/app/faturas"

@@ -19,6 +19,8 @@ export type BillInitial = {
   id: string;
   name: string;
   amount: string;
+  amountKind: string;
+  instrumentId: string;
   categoryId: string;
   belongsTo: string;
   dueDay: string;
@@ -29,6 +31,8 @@ type Props = {
   thisMonth: string; // AAAA-MM
   categories: Option[];
   belongsTo: Option[] | null;
+  methods: Option[];
+  defaultMethod: string;
   copy: Messages["bills"];
   errors: Messages["errors"];
   initial?: BillInitial;
@@ -39,6 +43,8 @@ export function BillForm({
   thisMonth,
   categories,
   belongsTo,
+  methods,
+  defaultMethod,
   copy,
   errors,
   initial,
@@ -53,6 +59,13 @@ export function BillForm({
   const [category, setCategory] = useState(v.categoryId ?? "");
   const [owner, setOwner] = useState(
     v.belongsTo ?? (belongsTo ? "shared" : "me"),
+  );
+  const [kind, setKind] = useState(v.amountKind ?? "fixed");
+  // O meio padrão da conta pode ser de outra pessoa da casa: aí sugere um meu.
+  const [method, setMethod] = useState(
+    methods.some((x) => x.value === v.instrumentId)
+      ? (v.instrumentId as string)
+      : defaultMethod,
   );
   const [confirming, setConfirming] = useState(false);
   const err = (f: string) => {
@@ -83,9 +96,22 @@ export function BillForm({
           defaultValue={v.name}
           error={err("name")}
         />
+        <ChipGroup
+          name="amountKind"
+          legend={copy.kind}
+          options={[
+            { value: "fixed", label: copy.kindFixed },
+            { value: "variable", label: copy.kindVariable },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+        <p className="-mt-2 text-xs text-muted">
+          {kind === "variable" ? copy.kindVariableHint : copy.kindFixedHint}
+        </p>
         <Field
           name="amount"
-          label={copy.amount}
+          label={kind === "variable" ? copy.amountEstimated : copy.amount}
           inputMode="decimal"
           autoComplete="off"
           defaultValue={v.amount}
@@ -99,6 +125,16 @@ export function BillForm({
           onChange={setCategory}
           error={err("categoryId")}
         />
+        {methods.length > 0 ? (
+          <ChipGroup
+            name="instrumentId"
+            legend={copy.payFrom}
+            options={methods}
+            value={method}
+            onChange={setMethod}
+            error={err("instrumentId")}
+          />
+        ) : null}
         {belongsTo ? (
           <ChipGroup
             name="belongsTo"

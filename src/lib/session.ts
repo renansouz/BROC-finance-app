@@ -14,6 +14,11 @@ import {
   onboardingStep,
 } from "@/domain/households/service";
 import { listImports } from "@/domain/imports/service";
+import {
+  ensureIncomesIn,
+  getIncome,
+  listIncomes,
+} from "@/domain/income/service";
 import { listOpenInvites } from "@/domain/invites/service";
 import {
   listMyPaymentMethods,
@@ -75,6 +80,17 @@ export function expenseFormData(house: House) {
     categories: await listCategories(tx),
     people: await listPeople(tx),
   }));
+}
+
+// "Pago com" padrão de uma conta nova: Pix da pessoa; se não tiver, o primeiro meio.
+export function defaultBillMethod(
+  methods: { instrumentId: string; instrumentType: string }[],
+) {
+  return (
+    methods.find((x) => x.instrumentType === "pix")?.instrumentId ??
+    methods[0]?.instrumentId ??
+    ""
+  );
 }
 
 // Sequência de dias anotando de quem está logado, no fuso da casa.
@@ -147,9 +163,39 @@ export function billToEdit(house: House, id: string) {
   );
 }
 
+// O Resumo gera o previsto (contas e receitas) até o mês pedido antes de ler: assim
+// os números não dependem de ter aberto a tela de Contas antes.
 export function summaryOf(house: House, month: string) {
+  const today = todayIn(house);
+  return withWorkspace(getDb(), house.workspaceId, async (tx) => {
+    await ensureBillsIn(tx, house.workspaceId, today, month);
+    await ensureIncomesIn(tx, house.workspaceId, today, month);
+    return monthSummary(tx, month, today);
+  });
+}
+
+// Receitas previstas do mês atual e do seguinte (gera o que falta antes de ler).
+export function incomesFor(house: House, today: string) {
+  const first = today.slice(0, 7);
+  const next = addMonths(`${first}-01`, 1).slice(0, 7);
+  return withWorkspace(getDb(), house.workspaceId, async (tx) => {
+    await ensureIncomesIn(tx, house.workspaceId, today);
+    return {
+      current: await listIncomes(tx, first),
+      next: await listIncomes(tx, next),
+    };
+  });
+}
+
+export function incomeToEdit(house: House, id: string) {
   return withWorkspace(getDb(), house.workspaceId, (tx) =>
-    monthSummary(tx, month),
+    getIncome(tx, house.memberId, id),
+  );
+}
+
+export function myMethodsOf(house: House) {
+  return withWorkspace(getDb(), house.workspaceId, (tx) =>
+    listMyPaymentMethods(tx, house.memberId),
   );
 }
 

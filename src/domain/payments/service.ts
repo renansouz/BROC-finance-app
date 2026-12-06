@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { validate } from "uuid";
 import { z } from "zod";
 import {
@@ -7,9 +7,15 @@ import {
   holders,
   instruments,
   members,
+  recurrenceRules,
   workspaces,
 } from "@/db/schema";
-import { type Db, type Tx, withWorkspace } from "@/db/with-workspace";
+import {
+  type Db,
+  type Tx,
+  withActor,
+  withWorkspace,
+} from "@/db/with-workspace";
 import { newId } from "@/lib/ids";
 import { type PaymentKind, paymentKinds } from "./kinds";
 
@@ -61,7 +67,14 @@ const input = z.strictObject({
 });
 
 export class PaymentError extends Error {
-  constructor(readonly code: "member_not_found" | "shared_needs_family") {
+  constructor(
+    readonly code:
+      | "member_not_found"
+      | "shared_needs_family"
+      | "method_not_found"
+      | "name_taken"
+      | "last_method",
+  ) {
     super(code);
   }
 }
@@ -172,4 +185,73 @@ export function listMyPaymentMethods(tx: Tx, memberId: string) {
     .innerJoin(holders, eq(holders.id, instruments.holderId))
     .where(and(isNull(instruments.deletedAt), eq(holders.memberId, memberId)))
     .orderBy(instruments.id);
+}
+
+const nameSchema = z.string().trim().min(1).max(40);
+const same = (a: string) => a.trim().toLocaleLowerCase("pt-BR");
+
+type Actor = { workspaceId: string; memberId: string };
+
+// Os meios da própria pessoa; o que é de outra pessoa não existe para quem pede.
+async function mineOf(tx: Tx, actor: Actor, instrumentId: string) {
+  if (!validate(instrumentId)) throw new PaymentError("method_not_found");
+  const all = await tx
+    .select({
+      id: instruments.id,
+      name: instruments.name,
+      accountId: instruments.accountId,
+    })
+    .from(instruments)
+    .innerJoin(holders, eq(holders.id, instruments.holderId))
+    .where(
+      and(isNull(instruments.deletedAt), eq(holders.memberId, actor.memberId)),
+    );
+  const row = all.find((m) => m.id === instrumentId);
+  if (!row) throw new PaymentError("method_not_found");
+  return { row, all };
+}
+
+// Renomear muda o nome do meio e o da conta por trás; os gastos antigos seguem ligados.
+export async function renamePaymentMethod(
+  db: Db,
+  actor: Actor,
+  instrumentId: string,
+  rawName: string,
+): Promise<void> {
+  const name = nameSchema.parse(rawName);
+  await withActor(db, actor, async (tx) => {
+    const { row, all } = await mineOf(tx, actor, instrumentId);
+    if (all.some((m) => m.id !== row.id && same(m.name) === same(name)))
+      throw new PaymentError("name_taken");
+    await tx
+      .update(instruments)
+      .set({ name })
+      .where(eq(instruments.id, row.id));
+    await tx
+      .update(financialAccounts)
+      .set({ name })
+      .where(eq(financialAccounts.id, row.accountId));
+  });
+}
+
+// Excluir não apaga: os gastos antigos continuam com o nome que tinham. O meio só
+// some das escolhas. Nunca deixa a pessoa sem nenhum meio para anotar gastos.
+export async function deletePaymentMethod(
+  db: Db,
+  actor: Actor,
+  instrumentId: string,
+): Promise<void> {
+  await withActor(db, actor, async (tx) => {
+    const { row, all } = await mineOf(tx, actor, instrumentId);
+    if (all.length <= 1) throw new PaymentError("last_method");
+    await tx
+      .update(instruments)
+      .set({ deletedAt: sql`now()` })
+      .where(eq(instruments.id, row.id));
+    // Conta fixa que usava este meio volta a não ter um padrão.
+    await tx
+      .update(recurrenceRules)
+      .set({ instrumentId: null })
+      .where(eq(recurrenceRules.instrumentId, row.id));
+  });
 }

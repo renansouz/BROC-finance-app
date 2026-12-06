@@ -208,11 +208,14 @@ async function registerBills(
     if (!first || !latest) continue;
     const owner = await ownerFor(tx, actor, latest.item.belongsTo);
     const ruleId = newId();
+    // Valores diferentes de um mês para o outro: é conta de valor variável (luz, água).
+    const varies = new Set(sorted.map((e) => e.item.amountMinor)).size > 1;
     await tx.insert(recurrenceRules).values({
       id: ruleId,
       workspaceId: actor.workspaceId,
       name: latest.item.description ?? "",
       amountMinor: latest.item.amountMinor,
+      amountKind: varies ? "variable" : "fixed",
       categoryId: latest.item.categoryId,
       instrumentId: latest.item.instrumentId,
       ownership: owner.ownership,
@@ -284,7 +287,11 @@ export async function undoImport(db: Db, actor: Actor, batchId: string) {
     // Conta fixa paga por esta importação volta a "a pagar" (a conta em si fica).
     await tx
       .update(plannedBills)
-      .set({ status: "planned", transactionId: null })
+      .set({
+        status: "planned",
+        transactionId: null,
+        amountMinor: sql`(select ${recurrenceRules.amountMinor} from ${recurrenceRules} where ${recurrenceRules.id} = ${plannedBills.ruleId})`,
+      })
       .where(
         and(
           eq(plannedBills.status, "paid"),

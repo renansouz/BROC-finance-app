@@ -5,6 +5,7 @@ import { getMessages } from "@/i18n/server";
 import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
+  defaultBillMethod,
   expenseFormData,
   firstName,
   requireUser,
@@ -51,6 +52,11 @@ async function Gate() {
             ]
           : null
       }
+      methods={data.methods.map((x) => ({
+        value: x.instrumentId,
+        label: x.name,
+      }))}
+      defaultMethod={defaultBillMethod(data.methods)}
       copy={m.bills}
       errors={m.errors}
     />

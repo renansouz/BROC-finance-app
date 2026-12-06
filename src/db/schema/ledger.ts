@@ -264,6 +264,9 @@ export const recurrenceRules = pgTable(
     workspaceId: workspaceId(),
     name: text("name").notNull(),
     amountMinor: money("amount_minor"),
+    // fixed: o valor é sempre o mesmo. variable: o valor muda (luz, água); o previsto
+    // passa a ser o último valor pago.
+    amountKind: text("amount_kind").notNull().default("fixed"),
     categoryId: uuid("category_id").notNull(),
     instrumentId: uuid("instrument_id"),
     ownership: ownershipEnum("ownership").notNull().default("shared"),
@@ -298,6 +301,10 @@ export const recurrenceRules = pgTable(
       foreignColumns: [members.workspaceId, members.id],
     }),
     check("recurrence_rules_amount_check", sql`${t.amountMinor} > 0`),
+    check(
+      "recurrence_rules_amount_kind_check",
+      sql`${t.amountKind} in ('fixed', 'variable')`,
+    ),
     check("recurrence_rules_day_check", sql`${t.dueDay} between 1 and 31`),
     check(
       "recurrence_rules_months_check",
@@ -346,6 +353,86 @@ export const plannedBills = pgTable(
     check(
       "planned_bills_status_check",
       sql`${t.status} in ('planned', 'paid', 'skipped') and ((${t.status} = 'paid') = (${t.transactionId} is not null))`,
+    ),
+  ],
+);
+
+// Receitas previstas: o que a pessoa espera receber todo mês (salário, aluguel que
+// recebe). Mesmo desenho das contas fixas: a regra e o previsto de cada mês. Não
+// lança nada no razão; "recebida" só guarda o valor e a data reais.
+export const incomeRules = pgTable(
+  "income_rules",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    name: text("name").notNull(),
+    amountMinor: money("amount_minor"),
+    ownership: ownershipEnum("ownership").notNull().default("individual"),
+    ownerMemberId: uuid("owner_member_id"),
+    receiveDay: integer("receive_day").notNull(),
+    startMonth: date("start_month", { mode: "string" }).notNull(),
+    endMonth: date("end_month", { mode: "string" }),
+    registeredByMemberId: uuid("registered_by_member_id").notNull(),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("income_rules_workspace_id_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "income_rules_owner_fk",
+      columns: [t.workspaceId, t.ownerMemberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
+    foreignKey({
+      name: "income_rules_registered_by_fk",
+      columns: [t.workspaceId, t.registeredByMemberId],
+      foreignColumns: [members.workspaceId, members.id],
+    }),
+    check("income_rules_amount_check", sql`${t.amountMinor} > 0`),
+    check("income_rules_day_check", sql`${t.receiveDay} between 1 and 31`),
+    check(
+      "income_rules_months_check",
+      sql`extract(day from ${t.startMonth}) = 1 and (${t.endMonth} is null or (extract(day from ${t.endMonth}) = 1 and ${t.endMonth} >= ${t.startMonth}))`,
+    ),
+    check(
+      "income_rules_owner_check",
+      sql`(${t.ownership} = 'individual') = (${t.ownerMemberId} is not null)`,
+    ),
+  ],
+);
+
+export const plannedIncomes = pgTable(
+  "planned_incomes",
+  {
+    id: pk(),
+    workspaceId: workspaceId(),
+    ruleId: uuid("rule_id").notNull(),
+    month: date("month", { mode: "string" }).notNull(),
+    expectedDate: date("expected_date", { mode: "string" }).notNull(),
+    amountMinor: money("amount_minor"),
+    status: text("status").notNull().default("planned"),
+    receivedDate: date("received_date", { mode: "string" }),
+    ...softDelete(),
+    ...auditColumns(),
+  },
+  (t) => [
+    unique("planned_incomes_workspace_id_key").on(t.workspaceId, t.id),
+    unique("planned_incomes_rule_month_key").on(
+      t.workspaceId,
+      t.ruleId,
+      t.month,
+    ),
+    index("planned_incomes_month_idx").on(t.workspaceId, t.month),
+    foreignKey({
+      name: "planned_incomes_rule_fk",
+      columns: [t.workspaceId, t.ruleId],
+      foreignColumns: [incomeRules.workspaceId, incomeRules.id],
+    }),
+    check("planned_incomes_amount_check", sql`${t.amountMinor} > 0`),
+    check("planned_incomes_month_check", sql`extract(day from ${t.month}) = 1`),
+    check(
+      "planned_incomes_status_check",
+      sql`${t.status} in ('planned', 'received', 'skipped') and ((${t.status} = 'received') = (${t.receivedDate} is not null))`,
     ),
   ],
 );

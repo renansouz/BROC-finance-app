@@ -6,6 +6,7 @@ import { stepPath } from "@/lib/onboarding";
 import {
   billToEdit,
   currentStep,
+  defaultBillMethod,
   expenseFormData,
   firstName,
   requireUser,
@@ -58,12 +59,19 @@ async function Gate({ params }: Pick<PageProps<"/app/contas/[id]">, "params">) {
             ]
           : null
       }
+      methods={data.methods.map((x) => ({
+        value: x.instrumentId,
+        label: x.name,
+      }))}
+      defaultMethod={defaultBillMethod(data.methods)}
       copy={m.bills}
       errors={m.errors}
       initial={{
         id: bill.id,
         name: bill.name,
         amount: (bill.amountMinor / 100).toFixed(2).replace(".", ","),
+        amountKind: bill.amountKind,
+        instrumentId: bill.instrumentId ?? "",
         categoryId: bill.categoryId,
         belongsTo: bill.belongsTo,
         dueDay: String(bill.dueDay),

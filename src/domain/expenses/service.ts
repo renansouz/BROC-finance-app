@@ -9,6 +9,8 @@ import {
   installments,
   instruments,
   members,
+  plannedBills,
+  recurrenceRules,
   transactions,
   workspaces,
 } from "@/db/schema";
@@ -278,6 +280,14 @@ export async function updateExpense(
     const check = checkBenefitRules(account, "expense");
     if (!check.ok)
       throw new LedgerError(check.code, `regra do benefício: ${check.code}`);
+    // Gasto de uma conta fixa paga: conta no mês do vencimento, e a conta acompanha o valor.
+    const [bill] = await tx
+      .select({ id: plannedBills.id, month: plannedBills.month })
+      .from(plannedBills)
+      .where(
+        and(eq(plannedBills.transactionId, id), isNull(plannedBills.deletedAt)),
+      )
+      .limit(1);
     await tx
       .update(transactions)
       .set({
@@ -287,12 +297,18 @@ export async function updateExpense(
         performedByHolderId: mine.holderId,
         categoryId: data.categoryId,
         purchaseDate: data.purchaseDate,
-        competenceMonth: `${competenceMonth(data.purchaseDate)}-01`,
+        competenceMonth:
+          bill?.month ?? `${competenceMonth(data.purchaseDate)}-01`,
         description: data.description || null,
         ownership,
         ownerMemberId: ownerMemberId ?? null,
       })
       .where(eq(transactions.id, id));
+    if (bill)
+      await tx
+        .update(plannedBills)
+        .set({ amountMinor: data.amountMinor })
+        .where(eq(plannedBills.id, bill.id));
     await writeInstallments(tx, actor.workspaceId, id, mine, {
       purchaseDate: data.purchaseDate,
       amountMinor: data.amountMinor,
@@ -326,6 +342,18 @@ export async function deleteExpense(db: Db, actor: Actor, id: string) {
       .set({ deletedAt: new Date() })
       .where(
         and(eq(installments.purchaseId, id), isNull(installments.deletedAt)),
+      );
+    // Se o gasto era uma conta fixa paga, a conta volta para "a pagar" com o valor
+    // previsto da regra (senão ficaria paga, sem gasto, e sem como pagar de novo).
+    await tx
+      .update(plannedBills)
+      .set({
+        status: "planned",
+        transactionId: null,
+        amountMinor: sql`(select ${recurrenceRules.amountMinor} from ${recurrenceRules} where ${recurrenceRules.id} = ${plannedBills.ruleId})`,
+      })
+      .where(
+        and(eq(plannedBills.transactionId, id), isNull(plannedBills.deletedAt)),
       );
   });
 }

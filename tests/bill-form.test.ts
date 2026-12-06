@@ -33,11 +33,28 @@ describe("parseBill", () => {
       data: {
         name: "Aluguel",
         amountMinor: 150_000,
+        amountKind: "fixed",
         categoryId: C,
         belongsTo: "shared",
         dueDay: 10,
         startMonth: "2026-12",
       },
+    });
+  });
+
+  it("o tipo de valor e o meio padrão entram; valor desconhecido vira fixo", () => {
+    const r = parseBill(
+      form(bill, { amountKind: "variable", instrumentId: I }),
+    );
+    expect(r.ok && r.data).toMatchObject({
+      amountKind: "variable",
+      instrumentId: I,
+    });
+    const odd = parseBill(form(bill, { amountKind: "qualquer" }));
+    expect(odd.ok && odd.data.amountKind).toBe("fixed");
+    expect(parseBill(form(bill, { instrumentId: "x" }))).toMatchObject({
+      ok: false,
+      fieldErrors: { instrumentId: "bill.method" },
     });
   });
 

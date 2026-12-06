@@ -79,6 +79,16 @@ async function Content({
           hint={m.account.importHint}
         />
         <LinkCard
+          href="/app/conta/pagamentos"
+          title={m.account.methodsLink}
+          hint={m.account.methodsHint}
+        />
+        <LinkCard
+          href="/app/receitas"
+          title={m.account.incomeLink}
+          hint={m.account.incomeHint}
+        />
+        <LinkCard
           href="/app/conta/categorias"
           title={m.account.categoriesLink}
           hint={m.account.categoriesHint}

@@ -31,6 +31,7 @@ function Row({
   errors,
 }: { item: CategoryItem } & Omit<Props, "items">) {
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [removed, removeAction, removing] = useActionState<FormState, FormData>(
     removeCategoryAction,
     {},
@@ -105,14 +106,27 @@ function Row({
             <form action={removeAction}>
               <input type="hidden" name="id" value={item.id} />
               <input type="hidden" name="from" value={from} />
-              <button
-                type="submit"
-                disabled={removing}
-                aria-label={fill(copy.removeLabel, { name: item.label })}
-                className={`${ghost} text-muted hover:text-danger disabled:opacity-60`}
-              >
-                {copy.remove}
-              </button>
+              {confirming ? (
+                <button
+                  key="confirmar"
+                  type="submit"
+                  disabled={removing}
+                  aria-label={fill(copy.removeLabel, { name: item.label })}
+                  className={`${ghost} font-bold text-danger disabled:opacity-60`}
+                >
+                  {copy.confirmRemove}
+                </button>
+              ) : (
+                <button
+                  key="excluir"
+                  type="button"
+                  onClick={() => setConfirming(true)}
+                  aria-label={fill(copy.removeLabel, { name: item.label })}
+                  className={`${ghost} text-muted hover:text-danger`}
+                >
+                  {copy.remove}
+                </button>
+              )}
             </form>
           </div>
         </div>
