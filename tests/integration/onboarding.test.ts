@@ -1,18 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
-import { withWorkspace } from "@/db/with-workspace";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
   onboardingStep,
-} from "@/domain/households/service";
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -28,28 +28,28 @@ async function newFamily(name = "Família Teste") {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name,
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
   return { userId, workspaceId };
 }
 
-describe("pessoas da família antes do login (S-75)", () => {
-  it("adiciona pessoas sem login, cada uma com o seu portador", async () => {
+describe("family members before they log in", () => {
+  it("adds people without a login, each with their own holder", async () => {
     const { workspaceId } = await newFamily();
-    await addPeople(ctx.db, workspaceId, { names: [" Nicole ", "Mãe"] });
+    await addPeople(ctx.db, workspaceId, { names: [" Ana ", "Mãe"] });
     const people = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listPeople(tx),
     );
     expect(people.map((p) => [p.displayName, p.hasLogin, p.role])).toEqual([
-      ["Renan", true, "owner"],
-      ["Nicole", false, "member"],
+      ["Leo", true, "owner"],
+      ["Ana", false, "member"],
       ["Mãe", false, "member"],
     ]);
     expect(people.every((p) => p.holderId)).toBe(true);
   });
 
-  it("recusa lista vazia, nome vazio e mais de 8 pessoas", async () => {
+  it("rejects an empty list, an empty name and more than 8 people", async () => {
     const { workspaceId } = await newFamily();
     await expect(
       addPeople(ctx.db, workspaceId, { names: [] }),
@@ -65,8 +65,8 @@ describe("pessoas da família antes do login (S-75)", () => {
   });
 });
 
-describe("categorias padrão (S-77)", () => {
-  it("toda casa nova nasce com as 6 categorias da planilha, por chave", async () => {
+describe("default categories", () => {
+  it("every new household starts with the 6 default categories, by key", async () => {
     const { workspaceId } = await newFamily();
     const cats = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listCategories(tx),
@@ -82,15 +82,15 @@ describe("categorias padrão (S-77)", () => {
   });
 });
 
-describe("meios de pagamento de cada pessoa (S-76, S-78)", () => {
-  it("cada um cadastra os seus: só eu = conta da pessoa; dividido = conta dos dois", async () => {
+describe("payment methods per person", () => {
+  it("each person adds their own: just me = personal account; split = shared account", async () => {
     const { workspaceId } = await newFamily();
-    const [renan] = await withWorkspace(ctx.db, workspaceId, (tx) =>
+    const [leo] = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listPeople(tx),
     );
-    await createPaymentMethods(ctx.db, workspaceId, renan?.memberId ?? "", {
+    await createPaymentMethods(ctx.db, workspaceId, leo?.memberId ?? "", {
       items: [
-        { name: "Crédito Renan", kind: "credit", payer: "me" },
+        { name: "Crédito Leo", kind: "credit", payer: "me" },
         { name: "Pix da casa", kind: "pix", payer: "shared" },
         { name: "VR", kind: "benefit", payer: "me" },
       ],
@@ -109,31 +109,31 @@ describe("meios de pagamento de cada pessoa (S-76, S-78)", () => {
       ]),
     ).toEqual([
       [
-        "Crédito Renan",
+        "Crédito Leo",
         "credit_card",
         "credit_liability",
         "individual",
-        "Renan",
+        "Leo",
         false,
       ],
       ["Pix da casa", "pix", "checking", "shared", null, false],
-      ["VR", "benefit_card", "benefit", "individual", "Renan", true],
+      ["VR", "benefit_card", "benefit", "individual", "Leo", true],
     ]);
   });
 
-  it("não dá para cadastrar em nome de outra pessoa nem com quem paga solto", async () => {
+  it("can't add in someone else's name or with a loose payer", async () => {
     const { workspaceId } = await newFamily();
-    const [renan] = await withWorkspace(ctx.db, workspaceId, (tx) =>
+    const [leo] = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listPeople(tx),
     );
     await expect(
-      createPaymentMethods(ctx.db, workspaceId, renan?.memberId ?? "", {
-        items: [{ name: "Pix", kind: "pix", payerMemberId: renan?.memberId }],
+      createPaymentMethods(ctx.db, workspaceId, leo?.memberId ?? "", {
+        items: [{ name: "Pix", kind: "pix", payerMemberId: leo?.memberId }],
       }),
     ).rejects.toBeInstanceOf(ZodError);
   });
 
-  it("quem registra precisa ser desta casa", async () => {
+  it("the recorder must be in this household", async () => {
     const a = await newFamily("Casa A");
     const b = await newFamily("Casa B");
     const [estranho] = await withWorkspace(ctx.db, b.workspaceId, (tx) =>
@@ -150,12 +150,12 @@ describe("meios de pagamento de cada pessoa (S-76, S-78)", () => {
     expect(methods).toHaveLength(0);
   });
 
-  it("quem usa sozinho não tem conta dividida", async () => {
+  it("solo users have no shared account", async () => {
     const userId = newId();
     await addAuthUser(ctx.db, userId);
     const { workspaceId, memberId } = await createFirstHouse(ctx.db, userId, {
-      name: "Nicole",
-      displayName: "Nicole",
+      name: "Ana",
+      displayName: "Ana",
       kind: "individual",
     }).then(async (r) => ({
       ...r,
@@ -170,12 +170,12 @@ describe("meios de pagamento de cada pessoa (S-76, S-78)", () => {
     ).rejects.toThrow("shared_needs_family");
   });
 
-  it("recusa tipo desconhecido e lista vazia", async () => {
+  it("rejects an unknown kind and an empty list", async () => {
     const { workspaceId } = await newFamily();
-    const [renan] = await withWorkspace(ctx.db, workspaceId, (tx) =>
+    const [leo] = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listPeople(tx),
     );
-    const me = renan?.memberId ?? "";
+    const me = leo?.memberId ?? "";
     await expect(
       createPaymentMethods(ctx.db, workspaceId, me, {
         items: [{ name: "X", kind: "bitcoin", payer: "me" }],
@@ -187,39 +187,38 @@ describe("meios de pagamento de cada pessoa (S-76, S-78)", () => {
   });
 });
 
-describe("em que passo do começo a pessoa está", () => {
-  it("família: tipo, pessoas, pagamento (o de cada pessoa), pronto", async () => {
+describe("which onboarding step the person is on", () => {
+  it("family: kind, people, payment (per person), done", async () => {
     const userId = newId();
     await addAuthUser(ctx.db, userId);
     expect((await onboardingStep(ctx.db, userId)).step).toBe("kind");
     const { workspaceId } = await createFirstHouse(ctx.db, userId, {
       name: "Família X",
-      displayName: "Renan",
+      displayName: "Leo",
       kind: "family",
     });
     expect((await onboardingStep(ctx.db, userId)).step).toBe("people");
-    await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+    await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
     expect((await onboardingStep(ctx.db, userId)).step).toBe("payment");
-    const [renan, nicole] = await withWorkspace(ctx.db, workspaceId, (tx) =>
+    const [leo, ana] = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listPeople(tx),
     );
-    // O meio da Nicole não conclui o passo do Renan: cada um responde o seu.
-    await createPaymentMethods(ctx.db, workspaceId, nicole?.memberId ?? "", {
-      items: [{ name: "Pix Nicole", kind: "pix", payer: "me" }],
+    await createPaymentMethods(ctx.db, workspaceId, ana?.memberId ?? "", {
+      items: [{ name: "Pix Ana", kind: "pix", payer: "me" }],
     });
     expect((await onboardingStep(ctx.db, userId)).step).toBe("payment");
-    await createPaymentMethods(ctx.db, workspaceId, renan?.memberId ?? "", {
+    await createPaymentMethods(ctx.db, workspaceId, leo?.memberId ?? "", {
       items: [{ name: "Pix", kind: "pix", payer: "me" }],
     });
     expect((await onboardingStep(ctx.db, userId)).step).toBe("done");
   });
 
-  it("sozinho pula o passo das pessoas", async () => {
+  it("solo skips the people step", async () => {
     const userId = newId();
     await addAuthUser(ctx.db, userId);
     await createFirstHouse(ctx.db, userId, {
-      name: "Nicole",
-      displayName: "Nicole",
+      name: "Ana",
+      displayName: "Ana",
       kind: "individual",
     });
     expect((await onboardingStep(ctx.db, userId)).step).toBe("payment");

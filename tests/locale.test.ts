@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { LANG_COOKIE, parseLocale } from "@/i18n/config";
+import { LANG_COOKIE, parseLocale } from "@/core/i18n/config";
 
 describe("parseLocale", () => {
-  it("aceita os idiomas que existem", () => {
+  it("accepts the existing locales", () => {
     expect(parseLocale("pt-BR")).toBe("pt-BR");
     expect(parseLocale("en")).toBe("en");
   });
 
-  it("qualquer outra coisa vira pt-BR", () => {
+  it("anything else becomes pt-BR", () => {
     for (const v of [
       "fr",
       "EN",
@@ -22,7 +22,7 @@ describe("parseLocale", () => {
     }
   });
 
-  it("o cookie tem nome fixo", () => {
+  it("the cookie has a fixed name", () => {
     expect(LANG_COOKIE).toBe("broc.lang");
   });
 });

@@ -1,10 +1,10 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { createInviteAction, type InviteState } from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { FormMessage } from "@/components/ui/form-message";
-import { fill, type Messages } from "@/i18n";
+import { createInviteAction, type InviteState } from "@/core/actions";
+import { fill, type Messages } from "@/core/i18n";
+import { Button } from "@/ui/button";
+import { FormMessage } from "@/ui/form-message";
 
 type Props = {
   memberId: string;
@@ -28,8 +28,7 @@ export function InviteCard({
     {},
   );
   const [copied, setCopied] = useState(false);
-  // A folha de compartilhar do celular (WhatsApp, Mensagens, E-mail...) só existe em
-  // alguns aparelhos: decide depois de montar, para o servidor e o navegador baterem.
+  // navigator.share only exists on some devices. Check after mount to avoid a hydration mismatch.
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare(typeof navigator.share === "function"), []);
   const text = (l: string) =>
@@ -40,7 +39,7 @@ export function InviteCard({
     try {
       await navigator.share({ text: text(link) });
     } catch {
-      // Cancelado pela pessoa: nada a fazer.
+      // user cancelled
     }
   }
   const link = state.link;
@@ -51,7 +50,7 @@ export function InviteCard({
       await navigator.clipboard.writeText(link);
       setCopied(true);
     } catch {
-      // Sem permissão para copiar: o campo continua selecionável à mão.
+      // no clipboard permission, the field is still selectable
       setCopied(false);
     }
   }

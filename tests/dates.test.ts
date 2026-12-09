@@ -13,7 +13,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (year: number, month: number, day: number) =>
   `${year}-${pad(month)}-${pad(day)}`;
 
-describe("toCalendarDate: o mesmo instante em fusos diferentes", () => {
+describe("toCalendarDate: the same instant in different time zones", () => {
   it.each([
     ["2026-11-28T02:30:00Z", "America/Sao_Paulo", "2026-11-27"],
     ["2026-11-28T02:30:00Z", "UTC", "2026-11-28"],
@@ -26,15 +26,15 @@ describe("toCalendarDate: o mesmo instante em fusos diferentes", () => {
     ["2026-12-31T09:59:59Z", "Pacific/Kiritimati", "2026-12-31"],
     ["2026-12-31T10:00:00Z", "Pacific/Kiritimati", "2027-01-01"],
     ["2028-02-29T12:00:00Z", "UTC", "2028-02-29"],
-  ])("%s em %s vira %s", (instant, zone, expected) => {
+  ])("%s in %s becomes %s", (instant, zone, expected) => {
     expect(toCalendarDate(new Date(instant), zone)).toBe(expected);
   });
 
-  it("recusa fuso inexistente", () => {
+  it("rejects an unknown time zone", () => {
     expect(() => toCalendarDate(new Date(), "Marte/Olympus")).toThrow();
   });
 
-  it("recusa instante inválido", () => {
+  it("rejects an invalid instant", () => {
     expect(() =>
       toCalendarDate(new Date("não é data"), "America/Sao_Paulo"),
     ).toThrow();
@@ -43,7 +43,7 @@ describe("toCalendarDate: o mesmo instante em fusos diferentes", () => {
 
 describe("isValidCalendarDate", () => {
   it.each(["2026-11-27", "2028-02-29", "2000-02-29", "2026-12-31"])(
-    "aceita %s",
+    "accepts %s",
     (value) => {
       expect(isValidCalendarDate(value)).toBe(true);
     },
@@ -62,7 +62,7 @@ describe("isValidCalendarDate", () => {
     "27/11/2026",
     "",
     "2026-11-27T00:00:00Z",
-  ])("recusa %j", (value) => {
+  ])("rejects %j", (value) => {
     expect(isValidCalendarDate(value)).toBe(false);
   });
 });
@@ -72,12 +72,12 @@ describe("competenceMonth", () => {
     ["2026-11-27", "2026-11"],
     ["2026-01-01", "2026-01"],
     ["2026-12-31", "2026-12"],
-  ])("%s tem competência %s", (date, month) => {
+  ])("%s has competence %s", (date, month) => {
     expect(competenceMonth(date)).toBe(month);
   });
 
   it.each(["2026-02-30", "2026-13-01", "", "27/11/2026"])(
-    "recusa data inválida %j",
+    "rejects invalid date %j",
     (date) => {
       expect(() => competenceMonth(date)).toThrow();
     },
@@ -94,7 +94,7 @@ describe("daysInMonth", () => {
     [2026, 4, 30],
     [2026, 11, 30],
     [2026, 12, 31],
-  ])("%i-%i tem %i dias", (year, month, days) => {
+  ])("%i-%i has %i days", (year, month, days) => {
     expect(daysInMonth(year, month)).toBe(days);
   });
 
@@ -102,12 +102,12 @@ describe("daysInMonth", () => {
     [2026, 0],
     [2026, 13],
     [2026, 1.5],
-  ])("recusa mês inválido %i-%s", (year, month) => {
+  ])("rejects invalid month %i-%s", (year, month) => {
     expect(() => daysInMonth(year, month)).toThrow();
   });
 });
 
-describe("addMonths: nunca estoura o mês", () => {
+describe("addMonths: never overflows the month", () => {
   it.each([
     ["2026-01-31", 1, "2026-02-28"],
     ["2028-01-31", 1, "2028-02-29"],
@@ -117,17 +117,17 @@ describe("addMonths: nunca estoura o mês", () => {
     ["2026-01-31", 12, "2027-01-31"],
     ["2026-05-31", 1, "2026-06-30"],
     ["2026-11-27", 0, "2026-11-27"],
-  ])("%s mais %i meses é %s", (date, months, expected) => {
+  ])("%s plus %i months is %s", (date, months, expected) => {
     expect(addMonths(date, months)).toBe(expected);
   });
 
-  it("recusa data inválida e quantidade não inteira", () => {
+  it("rejects an invalid date and a non-integer count", () => {
     expect(() => addMonths("2026-02-30", 1)).toThrow();
     expect(() => addMonths("2026-11-27", 1.5)).toThrow();
   });
 });
 
-describe("statementMonth: em qual fatura a compra cai", () => {
+describe("statementMonth: which statement a purchase lands on", () => {
   it.each([
     ["2026-11-10", 15, "2026-11"],
     ["2026-11-15", 15, "2026-11"],
@@ -140,20 +140,17 @@ describe("statementMonth: em qual fatura a compra cai", () => {
     ["2026-01-01", 1, "2026-01"],
     ["2026-01-02", 1, "2026-02"],
   ])(
-    "compra em %s com fechamento dia %i cai na fatura de %s",
+    "purchase on %s with closing day %i lands on the %s statement",
     (date, closing, expected) => {
       expect(statementMonth(date, closing)).toBe(expected);
     },
   );
 
-  it.each([0, 32, 1.5, Number.NaN])(
-    "recusa dia de fechamento %s",
-    (closing) => {
-      expect(() => statementMonth("2026-11-10", closing)).toThrow();
-    },
-  );
+  it.each([0, 32, 1.5, Number.NaN])("rejects closing day %s", (closing) => {
+    expect(() => statementMonth("2026-11-10", closing)).toThrow();
+  });
 
-  it("recusa data de compra inválida", () => {
+  it("rejects an invalid purchase date", () => {
     expect(() => statementMonth("2026-02-30", 15)).toThrow();
   });
 });
@@ -172,8 +169,8 @@ const validDate = fc
     text: iso(year, month, day),
   }));
 
-describe("propriedades", () => {
-  it("em UTC, a data é a do próprio instante em ISO", () => {
+describe("properties", () => {
+  it("in UTC, the date is the instant's own ISO date", () => {
     fc.assert(
       fc.property(
         fc.date({
@@ -190,7 +187,7 @@ describe("propriedades", () => {
     );
   });
 
-  it("em qualquer fuso, o resultado é uma data de calendário válida", () => {
+  it("in any time zone, the result is a valid calendar date", () => {
     fc.assert(
       fc.property(
         fc.date({
@@ -213,7 +210,7 @@ describe("propriedades", () => {
     );
   });
 
-  it("addMonths anda exatamente n meses e só encurta o dia quando precisa", () => {
+  it("addMonths moves exactly n months and only shortens the day when needed", () => {
     fc.assert(
       fc.property(
         validDate,
@@ -229,7 +226,7 @@ describe("propriedades", () => {
     );
   });
 
-  it("a fatura é a do próprio mês ou a do mês seguinte", () => {
+  it("the statement is this month's or the next one", () => {
     fc.assert(
       fc.property(
         validDate,
@@ -243,7 +240,7 @@ describe("propriedades", () => {
     );
   });
 
-  it("comprar mais tarde no mesmo mês nunca cai numa fatura anterior", () => {
+  it("buying later in the same month never lands on an earlier statement", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 1970, max: 2100 }),

@@ -2,14 +2,13 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as schema from "@/db/schema";
-import { workspaces } from "@/db/schema";
-import { withWorkspace } from "@/db/with-workspace";
+import * as schema from "@/core/db/schema";
+import { workspaces } from "@/core/db/schema";
+import { withWorkspace } from "@/core/db/with-workspace";
 import { newId } from "@/lib/ids";
 
-// Em produção o banco é gerenciado (Neon): o dono do banco NÃO é superusuário, só
-// tem CREATEROLE. Este teste reproduz isso: as migrações rodam como esse dono e o
-// app precisa conseguir trocar para o papel broc_app, com o RLS valendo.
+// In prod (Neon) the DB owner is NOT a superuser, only CREATEROLE. This mirrors it:
+// migrations run as that owner and the app must still switch to broc_app with RLS on.
 const OWNER = "broc_owner_test";
 const DB = "broc_managed_test";
 const PASSWORD = "only-for-this-test";
@@ -39,8 +38,8 @@ beforeAll(async () => {
       `CREATE ROLE ${OWNER} LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD '${PASSWORD}'`,
     );
     await a.query(`CREATE DATABASE ${DB} OWNER ${OWNER}`);
-    // O papel broc_app é do servidor inteiro e já existe por causa dos outros testes.
-    // No Neon, quem cria o papel ganha só a opção ADMIN (sem SET): o mesmo aqui.
+    // broc_app is cluster-wide and already exists from other tests. On Neon the creator
+    // only gets ADMIN (no SET), same here.
     await a.query(
       `GRANT broc_app TO ${OWNER} WITH ADMIN TRUE, INHERIT FALSE, SET FALSE`,
     );
@@ -54,7 +53,7 @@ beforeAll(async () => {
     database: DB,
   });
   await migrate(drizzle({ client: pool }), {
-    migrationsFolder: "src/db/migrations",
+    migrationsFolder: "src/core/db/migrations",
   });
 });
 
@@ -70,15 +69,15 @@ afterAll(async () => {
   }
 });
 
-describe("Postgres gerenciado: dono do banco sem superusuário", () => {
-  it("o dono não é superusuário (o teste reproduz a produção)", async () => {
+describe("managed Postgres: DB owner without superuser", () => {
+  it("the owner isn't a superuser (the test mirrors production)", async () => {
     const r = await pool.query(
       "select rolsuper from pg_roles where rolname = current_user",
     );
     expect(r.rows[0].rolsuper).toBe(false);
   });
 
-  it("o app troca para broc_app e o RLS isola as casas", async () => {
+  it("the app switches to broc_app and RLS isolates households", async () => {
     const db = drizzle({ client: pool, schema });
     const a = newId();
     const b = newId();

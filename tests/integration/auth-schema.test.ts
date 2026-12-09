@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { authAccounts, authSessions, authUsers } from "@/db/schema";
-import { withWorkspace } from "@/db/with-workspace";
+import { authAccounts, authSessions, authUsers } from "@/core/db/schema";
+import { withWorkspace } from "@/core/db/with-workspace";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
@@ -18,7 +18,7 @@ async function newUser(email: string) {
   return id;
 }
 
-describe("schema auth (F2-10)", () => {
+describe("auth schema", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
   });
@@ -27,7 +27,7 @@ describe("schema auth (F2-10)", () => {
     await ctx.pool.end();
   });
 
-  it("o schema auth tem as 4 tabelas e nenhuma delas está no public", async () => {
+  it("the auth schema has the 4 tables and none of them in public", async () => {
     const inAuth = await ctx.db.execute(
       sql`select tablename from pg_tables where schemaname = 'auth' order by tablename`,
     );
@@ -44,7 +44,7 @@ describe("schema auth (F2-10)", () => {
   });
 
   it.each(AUTH_TABLES)(
-    "o papel broc_app não consegue ler auth.%s",
+    "the broc_app role can't read auth.%s",
     async (table) => {
       await expect(
         withWorkspace(ctx.db, newId(), (tx) =>
@@ -54,14 +54,14 @@ describe("schema auth (F2-10)", () => {
     },
   );
 
-  it("e-mail duplicado é recusado", async () => {
+  it("a duplicate email is rejected", async () => {
     await newUser("dupla@example.com");
     await expect(newUser("dupla@example.com")).rejects.toMatchObject({
       cause: { code: UNIQUE },
     });
   });
 
-  it("apagar o usuário apaga as sessões e as contas dele", async () => {
+  it("deleting the user deletes their sessions and accounts", async () => {
     const uid = await newUser("apagar@example.com");
     await ctx.db.insert(authSessions).values({
       id: newId(),

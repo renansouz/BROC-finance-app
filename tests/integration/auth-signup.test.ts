@@ -1,16 +1,16 @@
 import { eq } from "drizzle-orm";
 import { validate, version } from "uuid";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAuth } from "@/core/auth/auth";
 import {
   authAccounts,
   authSessions,
   authUsers,
   members,
   workspaces,
-} from "@/db/schema";
-import { withUser } from "@/db/with-user";
-import { listMyHouses } from "@/domain/households/service";
-import { createAuth } from "@/lib/auth";
+} from "@/core/db/schema";
+import { withUser } from "@/core/db/with-user";
+import { listMyHouses } from "@/core/households/service";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
@@ -30,7 +30,7 @@ async function usersWithEmail(email: string) {
   return ctx.db.select().from(authUsers).where(eq(authUsers.email, email));
 }
 
-describe("cadastro e login (F2-10)", () => {
+describe("sign-up and sign-in", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
     auth = createAuth(ctx.db, {
@@ -44,7 +44,7 @@ describe("cadastro e login (F2-10)", () => {
     await ctx.pool.end();
   });
 
-  it("o cadastro cria usuário com UUID v7 e guarda só o hash da senha", async () => {
+  it("sign-up creates a UUID v7 user and stores only the password hash", async () => {
     const res = await signUp("a@example.com");
     expect(validate(res.user.id)).toBe(true);
     expect(version(res.user.id)).toBe(7);
@@ -58,18 +58,18 @@ describe("cadastro e login (F2-10)", () => {
     expect(account?.password).not.toContain(PASSWORD);
   });
 
-  it("e-mail repetido é recusado e não cria um segundo usuário", async () => {
+  it("a repeated email is rejected and doesn't create a second user", async () => {
     await signUp("dupla@example.com");
     await expect(signUp("dupla@example.com")).rejects.toThrow();
     expect(await usersWithEmail("dupla@example.com")).toHaveLength(1);
   });
 
-  it("senha com menos de 10 caracteres é recusada e não cria usuário", async () => {
+  it("a password under 10 chars is rejected and creates no user", async () => {
     await expect(signUp("curta@example.com", "curta123")).rejects.toThrow();
     expect(await usersWithEmail("curta@example.com")).toHaveLength(0);
   });
 
-  it("o login com a senha certa cria uma sessão com id UUID v7", async () => {
+  it("signing in with the right password creates a session with a UUID v7 id", async () => {
     await signUp("login@example.com");
     const res = await auth.api.signInEmail({
       body: { email: "login@example.com", password: PASSWORD },
@@ -83,7 +83,7 @@ describe("cadastro e login (F2-10)", () => {
     expect(version(session?.id ?? "")).toBe(7);
   });
 
-  it("senha errada é recusada", async () => {
+  it("a wrong password is rejected", async () => {
     await signUp("errada@example.com");
     await expect(
       auth.api.signInEmail({
@@ -95,7 +95,7 @@ describe("cadastro e login (F2-10)", () => {
     ).rejects.toThrow();
   });
 
-  it("e-mail que não existe é recusado", async () => {
+  it("an unknown email is rejected", async () => {
     await expect(
       auth.api.signInEmail({
         body: { email: "ninguem@example.com", password: PASSWORD },
@@ -103,7 +103,7 @@ describe("cadastro e login (F2-10)", () => {
     ).rejects.toThrow();
   });
 
-  it("depois do cadastro, o usuário enxerga a casa em que tem vínculo", async () => {
+  it("after sign-up, the user sees the household they belong to", async () => {
     const res = await signUp("casa@example.com");
     const ws = newId();
     await ctx.db.insert(workspaces).values({ id: ws, name: "Casa do teste" });

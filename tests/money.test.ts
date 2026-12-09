@@ -4,7 +4,7 @@ import { formatBRL, parseMoneyInput } from "@/lib/money";
 
 const NBSP = "\u00a0";
 
-describe("parseMoneyInput: entradas válidas", () => {
+describe("parseMoneyInput: valid inputs", () => {
   it.each([
     ["245,90", 24590],
     ["245,9", 24590],
@@ -18,13 +18,13 @@ describe("parseMoneyInput: entradas válidas", () => {
     [`R$${NBSP}245,90`, 24590],
     ["  245,90  ", 24590],
     ["90.071.992.547.409,91", Number.MAX_SAFE_INTEGER],
-  ])("%s vira %i centavos", (input, cents) => {
+  ])("%s becomes %i cents", (input, cents) => {
     expect(parseMoneyInput(input)).toEqual({ ok: true, cents });
   });
 });
 
-describe("parseMoneyInput: entradas rejeitadas", () => {
-  it.each(["", "   "])("vazio %j", (input) => {
+describe("parseMoneyInput: rejected inputs", () => {
+  it.each(["", "   "])("empty %j", (input) => {
     expect(parseMoneyInput(input)).toEqual({ ok: false, reason: "empty" });
   });
 
@@ -52,7 +52,7 @@ describe("parseMoneyInput: entradas rejeitadas", () => {
   });
 
   it.each(["90.071.992.547.409,92", "99999999999999999999"])(
-    "grande demais %j",
+    "too big %j",
     (input) => {
       expect(parseMoneyInput(input)).toEqual({
         ok: false,
@@ -71,20 +71,20 @@ describe("formatBRL", () => {
     [100000000, `R$${NBSP}1.000.000,00`],
     [-24590, `-R$${NBSP}245,90`],
     [Number.MAX_SAFE_INTEGER, `R$${NBSP}90.071.992.547.409,91`],
-  ])("%i vira %s", (cents, texto) => {
-    expect(formatBRL(cents)).toBe(texto);
+  ])("%i becomes %s", (cents, text) => {
+    expect(formatBRL(cents)).toBe(text);
   });
 
   it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 60])(
-    "recusa %s (não é inteiro seguro)",
+    "rejects %s (not a safe integer)",
     (cents) => {
       expect(() => formatBRL(cents)).toThrow();
     },
   );
 });
 
-describe("propriedades", () => {
-  it("ler o que foi formatado devolve os mesmos centavos", () => {
+describe("properties", () => {
+  it("parsing formatted output returns the same cents", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: Number.MAX_SAFE_INTEGER }),
@@ -98,14 +98,14 @@ describe("propriedades", () => {
     );
   });
 
-  it("reais e centavos digitados viram reais vezes 100 mais centavos", () => {
+  it("typed reais and cents become reais times 100 plus cents", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000_000 }),
         fc.integer({ min: 0, max: 99 }),
         (reais, centavos) => {
-          const texto = `${reais},${String(centavos).padStart(2, "0")}`;
-          expect(parseMoneyInput(texto)).toEqual({
+          const text = `${reais},${String(centavos).padStart(2, "0")}`;
+          expect(parseMoneyInput(text)).toEqual({
             ok: true,
             cents: reais * 100 + centavos,
           });

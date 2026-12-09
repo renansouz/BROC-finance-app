@@ -1,16 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Notice } from "@/components/notice";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { buttonClass } from "@/components/ui/button";
-import { canChangeRule } from "@/domain/bills/service";
-import { fill } from "@/i18n";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { monthName } from "@/lib/day-label";
-import { formatMoney } from "@/lib/money";
-import { stepPath } from "@/lib/onboarding";
 import {
   billsFor,
   currentStep,
@@ -18,12 +7,23 @@ import {
   expenseFormData,
   requireUser,
   todayIn,
-} from "@/lib/session";
+} from "@/core/auth/session";
+import { fill } from "@/core/i18n";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { monthName } from "@/lib/day-label";
+import { formatMoney } from "@/lib/money";
+import { canChangeRule } from "@/modules/finance/bills/service";
+import { buttonClass } from "@/ui/button";
+import { Notice } from "@/ui/notice";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 import { BillRow } from "./bill-row";
 
 export const generateMetadata = () => pageMeta((m) => m.bills.metaTitle);
 
-export default function ContasPage({ searchParams }: PageProps<"/app/contas">) {
+export default function BillsPage({ searchParams }: PageProps<"/app/contas">) {
   return (
     <PageShell backHref="/app" back={(m) => m.bills.back}>
       <List searchParams={searchParams} />
@@ -40,14 +40,14 @@ async function List({
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
   const today = todayIn(house);
-  const { criada, atualizada, excluida, paga } = await searchParams;
-  const notice = criada
+  const { created, updated, deleted, paid } = await searchParams;
+  const notice = created
     ? m.bills.created
-    : atualizada
+    : updated
       ? m.bills.updated
-      : excluida
+      : deleted
         ? m.bills.deleted
-        : paga
+        : paid
           ? m.bills.paidDone
           : null;
   const { current: now, next } = await billsFor(house, today);
@@ -74,7 +74,6 @@ async function List({
   const allTotal = now
     .filter((b) => b.status !== "skipped")
     .reduce((s, b) => s + b.amountMinor, 0);
-  // Meio que vem marcado ao pagar: o da conta (se é meu), senão um Pix, senão o primeiro.
   const mine = new Set(methods.map((x) => x.value));
   const fallbackMethod = defaultBillMethod(data.methods);
   const group = (title: string, rows: typeof now) =>
@@ -115,7 +114,7 @@ async function List({
     <>
       <PageTitle title={m.bills.title} lead={m.bills.lead} />
       {notice ? (
-        <Notice params={["criada", "atualizada", "excluida", "paga"]}>
+        <Notice params={["created", "updated", "deleted", "paid"]}>
           {notice}
         </Notice>
       ) : null}

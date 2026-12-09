@@ -1,8 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 
-// Checagem otimista: sem o cookie de sessão nem adianta abrir o app. Quem decide de
-// verdade é requireUser() em cada página, que confere a sessão no banco.
+// Optimistic check only. requireUser() does the real session check.
 export function proxy(request: NextRequest) {
   if (getSessionCookie(request)) return NextResponse.next();
   const to = new URL("/entrar", request.url);

@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listPeople,
-} from "@/domain/households/service";
+} from "@/core/households/service";
 import {
   acceptInvite,
   createInvite,
   listOpenInvites,
   previewInvite,
   revokeInvite,
-} from "@/domain/invites/service";
+} from "@/core/invites/service";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -23,24 +23,23 @@ afterAll(async () => {
   await ctx.pool.end();
 });
 
-// G3-03: cancelar um link de convite que ainda está aberto.
 async function family() {
   const userId = newId();
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Casa",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const people = await withWorkspace(ctx.db, workspaceId, (tx) =>
     listPeople(tx),
   );
   const owner = people.find((p) => p.hasLogin)?.memberId ?? "";
-  const nicole = people.find((p) => p.displayName === "Nicole")?.memberId ?? "";
+  const ana = people.find((p) => p.displayName === "Ana")?.memberId ?? "";
   const open = () =>
     withWorkspace(ctx.db, workspaceId, (tx) => listOpenInvites(tx));
-  return { workspaceId, owner, nicole, open };
+  return { workspaceId, owner, ana, open };
 }
 const codeOf = (p: Promise<unknown>) =>
   p.then(
@@ -48,19 +47,14 @@ const codeOf = (p: Promise<unknown>) =>
     (e) => (e as { code?: string }).code ?? String(e),
   );
 
-describe("revogar convite (G3-03)", () => {
-  it("o link deixa de valer e a pessoa some da lista de convites abertos", async () => {
+describe("revoke invite", () => {
+  it("the link stops working and the person leaves the open invites list", async () => {
     const f = await family();
-    const { token } = await createInvite(
-      ctx.db,
-      f.workspaceId,
-      f.owner,
-      f.nicole,
-    );
-    expect(await f.open()).toEqual([f.nicole]);
+    const { token } = await createInvite(ctx.db, f.workspaceId, f.owner, f.ana);
+    expect(await f.open()).toEqual([f.ana]);
     const other = newId();
     await addAuthUser(ctx.db, other);
-    await revokeInvite(ctx.db, f.workspaceId, f.owner, f.nicole);
+    await revokeInvite(ctx.db, f.workspaceId, f.owner, f.ana);
     expect(await codeOf(previewInvite(ctx.db, token))).toBe("invite_invalid");
     expect(await codeOf(acceptInvite(ctx.db, other, token))).toBe(
       "invite_invalid",
@@ -68,33 +62,28 @@ describe("revogar convite (G3-03)", () => {
     expect(await f.open()).toEqual([]);
   });
 
-  it("revogar sem convite aberto não dá erro", async () => {
+  it("revoking without an open invite doesn't fail", async () => {
     const f = await family();
-    await revokeInvite(ctx.db, f.workspaceId, f.owner, f.nicole);
+    await revokeInvite(ctx.db, f.workspaceId, f.owner, f.ana);
     expect(await f.open()).toEqual([]);
   });
 
-  it("só quem já tem login na casa revoga", async () => {
+  it("only someone with a login in the household can revoke", async () => {
     const f = await family();
-    await createInvite(ctx.db, f.workspaceId, f.owner, f.nicole);
+    await createInvite(ctx.db, f.workspaceId, f.owner, f.ana);
     expect(
-      await codeOf(revokeInvite(ctx.db, f.workspaceId, f.nicole, f.nicole)),
+      await codeOf(revokeInvite(ctx.db, f.workspaceId, f.ana, f.ana)),
     ).toBe("forbidden");
-    expect(await f.open()).toEqual([f.nicole]);
+    expect(await f.open()).toEqual([f.ana]);
   });
 
-  it("não revoga convite de outra casa", async () => {
+  it("can't revoke another household's invite", async () => {
     const a = await family();
     const b = await family();
-    const { token } = await createInvite(
-      ctx.db,
-      a.workspaceId,
-      a.owner,
-      a.nicole,
-    );
-    await revokeInvite(ctx.db, b.workspaceId, b.owner, a.nicole);
+    const { token } = await createInvite(ctx.db, a.workspaceId, a.owner, a.ana);
+    await revokeInvite(ctx.db, b.workspaceId, b.owner, a.ana);
     await expect(previewInvite(ctx.db, token)).resolves.toMatchObject({
-      personName: "Nicole",
+      personName: "Ana",
     });
   });
 });

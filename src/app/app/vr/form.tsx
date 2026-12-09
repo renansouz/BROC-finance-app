@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { benefitCreditAction, type FormState } from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { ChipGroup } from "@/components/ui/chip-group";
-import { Field } from "@/components/ui/field";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
+import type { FormState } from "@/core/action-kit";
+import type { Messages } from "@/core/i18n";
+import { benefitCreditAction } from "@/modules/finance/actions";
+import { Button } from "@/ui/button";
+import { ChipGroup } from "@/ui/chip-group";
+import { Field } from "@/ui/field";
+import { FormMessage } from "@/ui/form-message";
 
 type Props = {
   today: string;
@@ -15,7 +16,7 @@ type Props = {
   errors: Messages["errors"];
 };
 
-// Recarga do VR. A chave nasce ao abrir: clique duplo grava uma recarga só.
+// The key is created on open, so a double tap saves one top-up.
 export function CreditForm({ today, options, copy, errors }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     benefitCreditAction,

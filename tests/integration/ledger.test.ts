@@ -7,15 +7,15 @@ import {
   instruments,
   members,
   workspaces,
-} from "@/db/schema";
-import { type Tx, withWorkspace } from "@/db/with-workspace";
+} from "@/core/db/schema";
+import { type Tx, withWorkspace } from "@/core/db/with-workspace";
+import { newId } from "@/lib/ids";
 import {
   type Actor,
   createTransaction,
   createTransfer,
   getAvailability,
-} from "@/domain/ledger/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/ledger/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -23,9 +23,9 @@ let ctx: Ctx;
 
 type House = {
   ws: string;
-  renan: string;
-  nicole: string;
-  renanHolder: string;
+  leo: string;
+  ana: string;
+  leoHolder: string;
   checking: string;
   savings: string;
   vr: string;
@@ -37,9 +37,9 @@ type House = {
 async function seedHouse(label: string): Promise<House> {
   const h: House = {
     ws: newId(),
-    renan: newId(),
-    nicole: newId(),
-    renanHolder: newId(),
+    leo: newId(),
+    ana: newId(),
+    leoHolder: newId(),
     checking: newId(),
     savings: newId(),
     vr: newId(),
@@ -49,31 +49,31 @@ async function seedHouse(label: string): Promise<House> {
   };
   const db = ctx.db;
   await db.insert(workspaces).values({ id: h.ws, name: label });
-  const renanUser = newId();
-  const nicoleUser = newId();
-  await addAuthUser(db, renanUser);
-  await addAuthUser(db, nicoleUser);
+  const leoUser = newId();
+  const anaUser = newId();
+  await addAuthUser(db, leoUser);
+  await addAuthUser(db, anaUser);
   await db.insert(members).values([
     {
-      id: h.renan,
+      id: h.leo,
       workspaceId: h.ws,
-      userId: renanUser,
+      userId: leoUser,
       role: "owner",
-      displayName: "Renan",
+      displayName: "Leo",
     },
     {
-      id: h.nicole,
+      id: h.ana,
       workspaceId: h.ws,
-      userId: nicoleUser,
+      userId: anaUser,
       role: "member",
-      displayName: "Nicole",
+      displayName: "Ana",
     },
   ]);
   await db.insert(holders).values({
-    id: h.renanHolder,
+    id: h.leoHolder,
     workspaceId: h.ws,
-    memberId: h.renan,
-    name: "Renan",
+    memberId: h.leo,
+    name: "Leo",
   });
   await db.insert(financialAccounts).values([
     { id: h.checking, workspaceId: h.ws, name: "Corrente", type: "checking" },
@@ -90,7 +90,7 @@ async function seedHouse(label: string): Promise<House> {
     id: h.sofisa,
     workspaceId: h.ws,
     accountId: h.checking,
-    holderId: h.renanHolder,
+    holderId: h.leoHolder,
     name: "Sofisa adicional",
     type: "debit_card",
     last4: "1234",
@@ -121,7 +121,7 @@ async function balances(h: House): Promise<Record<string, number>> {
   return out;
 }
 
-describe("ledger no Postgres (F2-17)", () => {
+describe("ledger in Postgres", () => {
   let roles: House;
   let benefit: House;
   let transfer: House;
@@ -139,21 +139,21 @@ describe("ledger no Postgres (F2-17)", () => {
     await ctx.pool.end();
   });
 
-  describe("FR-25 e os quatro papéis", () => {
-    it("Nicole registra, Renan realizou, instrumento Sofisa adicional, compartilhada", async () => {
+  describe("FR-25 and the four roles", () => {
+    it("Ana records, Leo made it, Sofisa additional card, shared", async () => {
       const row = await inHouse(roles, (tx) =>
-        createTransaction(tx, actor(roles, roles.nicole), {
+        createTransaction(tx, actor(roles, roles.ana), {
           kind: "expense",
           amountMinor: 24590,
           purchaseDate: "2026-11-15",
           instrumentId: roles.sofisa,
-          performedByHolderId: roles.renanHolder,
+          performedByHolderId: roles.leoHolder,
           categoryId: roles.food,
         }),
       );
       expect(row).toMatchObject({
-        registeredByMemberId: roles.nicole,
-        performedByHolderId: roles.renanHolder,
+        registeredByMemberId: roles.ana,
+        performedByHolderId: roles.leoHolder,
         instrumentId: roles.sofisa,
         accountId: roles.checking,
         ownership: "shared",
@@ -165,24 +165,24 @@ describe("ledger no Postgres (F2-17)", () => {
       });
     });
 
-    it("FR-21: o registrado por não pode vir do formulário", async () => {
+    it("FR-21: recorded-by can't come from the form", async () => {
       await expect(
         inHouse(roles, (tx) =>
-          createTransaction(tx, actor(roles, roles.nicole), {
+          createTransaction(tx, actor(roles, roles.ana), {
             kind: "expense",
             amountMinor: 1000,
             purchaseDate: "2026-11-15",
             accountId: roles.checking,
-            registeredByMemberId: roles.renan,
+            registeredByMemberId: roles.leo,
           }),
         ),
       ).rejects.toMatchObject({ code: "invalid_input" });
     });
 
-    it("FR-23: informar conta e instrumento juntos é erro", async () => {
+    it("FR-23: passing both account and instrument is an error", async () => {
       await expect(
         inHouse(roles, (tx) =>
-          createTransaction(tx, actor(roles, roles.nicole), {
+          createTransaction(tx, actor(roles, roles.ana), {
             kind: "expense",
             amountMinor: 1000,
             purchaseDate: "2026-11-15",
@@ -193,10 +193,10 @@ describe("ledger no Postgres (F2-17)", () => {
       ).rejects.toMatchObject({ code: "invalid_input" });
     });
 
-    it("FR-23: não informar nem conta nem instrumento é erro", async () => {
+    it("FR-23: passing neither account nor instrument is an error", async () => {
       await expect(
         inHouse(roles, (tx) =>
-          createTransaction(tx, actor(roles, roles.nicole), {
+          createTransaction(tx, actor(roles, roles.ana), {
             kind: "expense",
             amountMinor: 1000,
             purchaseDate: "2026-11-15",
@@ -205,10 +205,10 @@ describe("ledger no Postgres (F2-17)", () => {
       ).rejects.toMatchObject({ code: "invalid_input" });
     });
 
-    it("FR-24: pertence a individual exige o dono", async () => {
+    it("FR-24: personal belongs-to needs an owner", async () => {
       await expect(
         inHouse(roles, (tx) =>
-          createTransaction(tx, actor(roles, roles.nicole), {
+          createTransaction(tx, actor(roles, roles.ana), {
             kind: "expense",
             amountMinor: 1000,
             purchaseDate: "2026-11-15",
@@ -219,28 +219,28 @@ describe("ledger no Postgres (F2-17)", () => {
       ).rejects.toMatchObject({ code: "invalid_input" });
     });
 
-    it("FR-24: pertence a individual com dono é gravado", async () => {
+    it("FR-24: personal belongs-to with an owner is saved", async () => {
       const row = await inHouse(roles, (tx) =>
-        createTransaction(tx, actor(roles, roles.nicole), {
+        createTransaction(tx, actor(roles, roles.ana), {
           kind: "expense",
           amountMinor: 1000,
           purchaseDate: "2026-11-15",
           accountId: roles.checking,
           ownership: "individual",
-          ownerMemberId: roles.renan,
+          ownerMemberId: roles.leo,
         }),
       );
       expect(row).toMatchObject({
         ownership: "individual",
-        ownerMemberId: roles.renan,
+        ownerMemberId: roles.leo,
       });
     });
   });
 
-  describe("FR-18 no serviço", () => {
-    it("o crédito mensal do VR entra como benefit_credit", async () => {
+  describe("FR-18 in the service", () => {
+    it("the monthly VR top-up comes in as benefit_credit", async () => {
       const row = await inHouse(benefit, (tx) =>
-        createTransaction(tx, actor(benefit, benefit.renan), {
+        createTransaction(tx, actor(benefit, benefit.leo), {
           kind: "benefit_credit",
           amountMinor: 50000,
           purchaseDate: "2026-11-05",
@@ -251,10 +251,10 @@ describe("ledger no Postgres (F2-17)", () => {
       expect((await balances(benefit))[benefit.vr]).toBe(50000);
     });
 
-    it("o VR recusa salário", async () => {
+    it("VR rejects salary", async () => {
       await expect(
         inHouse(benefit, (tx) =>
-          createTransaction(tx, actor(benefit, benefit.renan), {
+          createTransaction(tx, actor(benefit, benefit.leo), {
             kind: "salary",
             amountMinor: 50000,
             purchaseDate: "2026-11-05",
@@ -264,9 +264,9 @@ describe("ledger no Postgres (F2-17)", () => {
       ).rejects.toMatchObject({ code: "benefit_kind_not_allowed" });
     });
 
-    it("o VR aceita despesa em qualquer categoria (S-93)", async () => {
+    it("VR accepts expenses in any category", async () => {
       await inHouse(benefit, (tx) =>
-        createTransaction(tx, actor(benefit, benefit.renan), {
+        createTransaction(tx, actor(benefit, benefit.leo), {
           kind: "expense",
           amountMinor: 10000,
           purchaseDate: "2026-11-06",
@@ -275,7 +275,7 @@ describe("ledger no Postgres (F2-17)", () => {
         }),
       );
       await inHouse(benefit, (tx) =>
-        createTransaction(tx, actor(benefit, benefit.renan), {
+        createTransaction(tx, actor(benefit, benefit.leo), {
           kind: "expense",
           amountMinor: 10000,
           purchaseDate: "2026-11-06",
@@ -285,10 +285,10 @@ describe("ledger no Postgres (F2-17)", () => {
       );
     });
 
-    it("benefit_credit em conta comum é recusado", async () => {
+    it("benefit_credit on a regular account is rejected", async () => {
       await expect(
         inHouse(benefit, (tx) =>
-          createTransaction(tx, actor(benefit, benefit.renan), {
+          createTransaction(tx, actor(benefit, benefit.leo), {
             kind: "benefit_credit",
             amountMinor: 50000,
             purchaseDate: "2026-11-05",
@@ -301,17 +301,17 @@ describe("ledger no Postgres (F2-17)", () => {
     });
   });
 
-  describe("FR-16: transferência", () => {
-    it("move o saldo e não é receita nem despesa", async () => {
+  describe("FR-16: transfer", () => {
+    it("moves the balance and is neither income nor expense", async () => {
       const h = transfer;
       await inHouse(h, async (tx) => {
-        await createTransaction(tx, actor(h, h.renan), {
+        await createTransaction(tx, actor(h, h.leo), {
           kind: "salary",
           amountMinor: 100000,
           purchaseDate: "2026-11-05",
           accountId: h.checking,
         });
-        await createTransfer(tx, actor(h, h.renan), {
+        await createTransfer(tx, actor(h, h.leo), {
           fromAccountId: h.checking,
           toAccountId: h.savings,
           amountMinor: 40000,
@@ -345,11 +345,11 @@ describe("ledger no Postgres (F2-17)", () => {
       );
     });
 
-    it("recusa a mesma conta nas duas pontas", async () => {
+    it("rejects the same account on both ends", async () => {
       const h = transfer;
       await expect(
         inHouse(h, (tx) =>
-          createTransfer(tx, actor(h, h.renan), {
+          createTransfer(tx, actor(h, h.leo), {
             fromAccountId: h.checking,
             toAccountId: h.checking,
             amountMinor: 100,
@@ -359,11 +359,11 @@ describe("ledger no Postgres (F2-17)", () => {
       ).rejects.toMatchObject({ code: "transfer_same_account" });
     });
 
-    it("recusa valor zero", async () => {
+    it("rejects zero amount", async () => {
       const h = transfer;
       await expect(
         inHouse(h, (tx) =>
-          createTransfer(tx, actor(h, h.renan), {
+          createTransfer(tx, actor(h, h.leo), {
             fromAccountId: h.checking,
             toAccountId: h.savings,
             amountMinor: 0,
@@ -373,11 +373,11 @@ describe("ledger no Postgres (F2-17)", () => {
       ).rejects.toMatchObject({ code: "invalid_input" });
     });
 
-    it("recusa conta que a casa não enxerga", async () => {
+    it("rejects an account the household can't see", async () => {
       const h = transfer;
       await expect(
         inHouse(h, (tx) =>
-          createTransfer(tx, actor(h, h.renan), {
+          createTransfer(tx, actor(h, h.leo), {
             fromAccountId: h.checking,
             toAccountId: newId(),
             amountMinor: 100,
@@ -387,11 +387,11 @@ describe("ledger no Postgres (F2-17)", () => {
       ).rejects.toMatchObject({ code: "account_not_found" });
     });
 
-    it("recusa transferência de ou para o VR", async () => {
+    it("rejects a transfer from or to VR", async () => {
       const h = transfer;
       await expect(
         inHouse(h, (tx) =>
-          createTransfer(tx, actor(h, h.renan), {
+          createTransfer(tx, actor(h, h.leo), {
             fromAccountId: h.vr,
             toAccountId: h.checking,
             amountMinor: 100,
@@ -402,11 +402,11 @@ describe("ledger no Postgres (F2-17)", () => {
     });
   });
 
-  describe("FR-19: disponibilidade no banco", () => {
-    it("separa o disponível livre do saldo do VR", async () => {
+  describe("FR-19: availability in the DB", () => {
+    it("splits free money from the VR balance", async () => {
       const h = avail;
       await inHouse(h, async (tx) => {
-        const a = actor(h, h.renan);
+        const a = actor(h, h.leo);
         await createTransaction(tx, a, {
           kind: "salary",
           amountMinor: 300000,

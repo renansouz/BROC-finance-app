@@ -1,20 +1,20 @@
 import { redirect } from "next/navigation";
-import { PageShell } from "@/components/page-shell";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
+import { IncomeForm } from "@/app/app/receitas/income-form";
 import {
   currentStep,
   expenseFormData,
   firstName,
   requireUser,
   todayIn,
-} from "@/lib/session";
-import { IncomeForm } from "../income-form";
+} from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { PageShell } from "@/ui/page-shell";
 
 export const generateMetadata = () => pageMeta((m) => m.income.newMetaTitle);
 
-export default function NovaReceitaPage() {
+export default function NewIncomePage() {
   return (
     <PageShell backHref="/app/receitas" back={(m) => m.income.back}>
       <Gate />

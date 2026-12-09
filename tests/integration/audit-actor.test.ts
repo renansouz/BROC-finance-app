@@ -1,19 +1,22 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLog } from "@/db/schema";
-import { withWorkspace } from "@/db/with-workspace";
-import { deleteExpense, recordExpense } from "@/domain/expenses/service";
+import { auditLog } from "@/core/db/schema";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
-} from "@/domain/households/service";
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
+import {
+  deleteExpense,
+  recordExpense,
+} from "@/modules/finance/expenses/service";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -24,23 +27,22 @@ afterAll(async () => {
   await ctx.pool.end();
 });
 
-// G3-02: a auditoria guarda quem mudou cada linha, não só o que mudou.
 async function house() {
   const userId = newId();
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Casa",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
   const people = await read((tx) => listPeople(tx));
-  const renan = people.find((p) => p.displayName === "Renan")?.memberId ?? "";
-  const nicole = people.find((p) => p.displayName === "Nicole")?.memberId ?? "";
-  await createPaymentMethods(ctx.db, workspaceId, renan, {
-    items: [{ name: "Pix Renan", kind: "pix", payer: "me" }],
+  const leo = people.find((p) => p.displayName === "Leo")?.memberId ?? "";
+  const ana = people.find((p) => p.displayName === "Ana")?.memberId ?? "";
+  await createPaymentMethods(ctx.db, workspaceId, leo, {
+    items: [{ name: "Pix Leo", kind: "pix", payer: "me" }],
   });
   const [m] = await read((tx) => listPaymentMethods(tx));
   const [cat] = await read((tx) => listCategories(tx));
@@ -54,20 +56,20 @@ async function house() {
     );
   return {
     workspaceId,
-    renan,
-    nicole,
+    leo,
+    ana,
     instrumentId: m?.instrumentId,
     categoryId: cat?.id,
     audit,
   };
 }
 
-describe("auditoria com quem alterou (G3-02)", () => {
-  it("o lançamento guarda quem criou e quem excluiu", async () => {
+describe("audit with who changed it", () => {
+  it("the entry keeps who created and who deleted it", async () => {
     const h = await house();
     const { id } = await recordExpense(
       ctx.db,
-      { workspaceId: h.workspaceId, memberId: h.renan },
+      { workspaceId: h.workspaceId, memberId: h.leo },
       {
         amountMinor: 1000,
         categoryId: h.categoryId,
@@ -79,17 +81,17 @@ describe("auditoria com quem alterou (G3-02)", () => {
     );
     await deleteExpense(
       ctx.db,
-      { workspaceId: h.workspaceId, memberId: h.renan },
+      { workspaceId: h.workspaceId, memberId: h.leo },
       id,
     );
     const rows = await h.audit("transactions", id);
     expect(rows.map((r) => r.op)).toEqual(["INSERT", "UPDATE"]);
-    expect(rows.every((r) => r.actor === h.renan)).toBe(true);
+    expect(rows.every((r) => r.actor === h.leo)).toBe(true);
   });
 
-  it("linhas de antes da mudança, ou sem pessoa definida, ficam com autor vazio", async () => {
+  it("rows from before the change, or without a person set, have an empty author", async () => {
     const h = await house();
-    const rows = await h.audit("members", h.nicole);
+    const rows = await h.audit("members", h.ana);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((r) => r.actor === null)).toBe(true);
   });

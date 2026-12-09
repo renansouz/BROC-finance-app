@@ -1,23 +1,23 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import {
-  payStatement,
-  StatementPaymentError,
-} from "@/domain/credit/statement-payments";
-import { listStatements } from "@/domain/credit/statements";
-import { recordExpense } from "@/domain/expenses/service";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
-} from "@/domain/households/service";
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
+import {
+  payStatement,
+  StatementPaymentError,
+} from "@/modules/finance/credit/statement-payments";
+import { listStatements } from "@/modules/finance/credit/statements";
+import { recordExpense } from "@/modules/finance/expenses/service";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -33,15 +33,15 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família Teste",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
-  const [renan] = await read((tx) => listPeople(tx));
-  if (!renan) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan.memberId, {
+  const [leo] = await read((tx) => listPeople(tx));
+  if (!leo) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo.memberId, {
     items: [
       { name: "Pix", kind: "pix", payer: "shared" },
       { name: "Dinheiro", kind: "cash", payer: "me" },
@@ -57,7 +57,7 @@ async function family() {
   });
   const methods = await read((tx) => listPaymentMethods(tx));
   const cats = await read((tx) => listCategories(tx));
-  const actor = { workspaceId, memberId: renan.memberId };
+  const actor = { workspaceId, memberId: leo.memberId };
   const by = (n: string) => methods.find((m) => m.name === n);
   const card = by("Crédito A")?.accountId as string;
   const pix = by("Pix")?.accountId as string;
@@ -100,8 +100,8 @@ const codeOf = (p: Promise<unknown>) =>
     (e) => (e as { code?: string }).code ?? String(e),
   );
 
-describe("pagamento de fatura (FR-09)", () => {
-  it("pagar tudo marca a fatura como paga e não vira despesa", async () => {
+describe("statement payment (FR-09)", () => {
+  it("paying in full marks the statement paid and isn't an expense", async () => {
     const f = await family();
     const before = await f.read(
       (tx) =>
@@ -129,7 +129,7 @@ describe("pagamento de fatura (FR-09)", () => {
     expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
   });
 
-  it("pagamento parcial soma e deixa o resto em aberto", async () => {
+  it("a partial payment adds up and leaves the rest open", async () => {
     const f = await family();
     await f.pay({ amountMinor: 4_000 });
     await f.pay({ amountMinor: 3_000 });
@@ -137,7 +137,7 @@ describe("pagamento de fatura (FR-09)", () => {
     expect(dec?.paidMinor).toBe(7_000);
   });
 
-  it("não paga mais do que a fatura deve", async () => {
+  it("can't pay more than the statement owes", async () => {
     const f = await family();
     expect(await codeOf(f.pay({ amountMinor: 10_001 }))).toBe(
       "amount_exceeds_open",
@@ -146,7 +146,7 @@ describe("pagamento de fatura (FR-09)", () => {
     expect(await codeOf(f.pay({ amountMinor: 1 }))).toBe("amount_exceeds_open");
   });
 
-  it("fatura que não existe não recebe pagamento", async () => {
+  it("a statement that doesn't exist can't be paid", async () => {
     const f = await family();
     expect(await codeOf(f.pay({ statementMonth: "2026-11" }))).toBe(
       "statement_not_found",
@@ -156,7 +156,7 @@ describe("pagamento de fatura (FR-09)", () => {
     );
   });
 
-  it("só sai de conta corrente ou dinheiro: nem do cartão, nem do VR", async () => {
+  it("only from checking or cash: not from the card, not from VR", async () => {
     const f = await family();
     expect(await codeOf(f.pay({ fromAccountId: f.card }))).toBe(
       "invalid_source",
@@ -167,7 +167,7 @@ describe("pagamento de fatura (FR-09)", () => {
     expect(dec?.paidMinor).toBe(1_000);
   });
 
-  it("a mesma chave grava um pagamento só (clique duplo)", async () => {
+  it("the same key saves one payment (double click)", async () => {
     const f = await family();
     const key = newId();
     const a = await f.pay({ key });
@@ -178,7 +178,7 @@ describe("pagamento de fatura (FR-09)", () => {
     expect(dec?.paidMinor).toBe(10_000);
   });
 
-  it("entrada inválida é recusada", async () => {
+  it("invalid input is rejected", async () => {
     const f = await family();
     for (const bad of [
       { amountMinor: 0 },
@@ -192,7 +192,7 @@ describe("pagamento de fatura (FR-09)", () => {
     expect(StatementPaymentError).toBeDefined();
   });
 
-  it("outra casa não paga a fatura desta", async () => {
+  it("another household can't pay this statement", async () => {
     const a = await family();
     const b = await family();
     expect(await codeOf(b.pay({ cardAccountId: a.card }))).toBe(
@@ -200,7 +200,7 @@ describe("pagamento de fatura (FR-09)", () => {
     );
   });
 
-  it("o total da fatura não muda com o pagamento", async () => {
+  it("the statement total doesn't change with the payment", async () => {
     const f = await family();
     await f.pay({ amountMinor: 2_500 });
     const list = await f.statements();

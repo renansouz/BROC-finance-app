@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { authUsers } from "@/db/schema";
-import { getUserLocale, setUserLocale } from "@/domain/locale/service";
+import { authUsers } from "@/core/db/schema";
+import { getUserLocale, setUserLocale } from "@/core/locale/service";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -15,14 +15,14 @@ afterAll(async () => {
   await ctx.pool.end();
 });
 
-describe("idioma da pessoa", () => {
-  it("conta nova começa em pt-BR", async () => {
+describe("user locale", () => {
+  it("a new account starts in pt-BR", async () => {
     const id = newId();
     await addAuthUser(ctx.db, id);
     expect(await getUserLocale(ctx.db, id)).toBe("pt-BR");
   });
 
-  it("troca e lê de volta", async () => {
+  it("changes and reads back", async () => {
     const id = newId();
     await addAuthUser(ctx.db, id);
     await setUserLocale(ctx.db, id, "en");
@@ -31,7 +31,7 @@ describe("idioma da pessoa", () => {
     expect(await getUserLocale(ctx.db, id)).toBe("pt-BR");
   });
 
-  it("troca só a pessoa certa", async () => {
+  it("changes only the right person", async () => {
     const a = newId();
     const b = newId();
     await addAuthUser(ctx.db, a);
@@ -40,11 +40,11 @@ describe("idioma da pessoa", () => {
     expect(await getUserLocale(ctx.db, b)).toBe("pt-BR");
   });
 
-  it("pessoa que não existe volta pt-BR", async () => {
+  it("an unknown person gets pt-BR", async () => {
     expect(await getUserLocale(ctx.db, newId())).toBe("pt-BR");
   });
 
-  it("o banco recusa idioma que não existe", async () => {
+  it("the DB rejects an unknown locale", async () => {
     const id = newId();
     await addAuthUser(ctx.db, id);
     await expect(

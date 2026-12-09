@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { authUsers, members, workspaces } from "@/db/schema";
-import { createHouse } from "@/domain/households/service";
+import { authUsers, members, workspaces } from "@/core/db/schema";
+import { createHouse } from "@/core/households/service";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -10,7 +10,7 @@ let ctx: Ctx;
 
 const FK = "23503";
 
-describe("members.user_id aponta para um usuário (F2-09)", () => {
+describe("members.user_id points to a user", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
   });
@@ -19,7 +19,7 @@ describe("members.user_id aponta para um usuário (F2-09)", () => {
     await ctx.pool.end();
   });
 
-  it("membro com usuário que não existe é recusado", async () => {
+  it("a member with an unknown user is rejected", async () => {
     const ws = newId();
     await ctx.db.insert(workspaces).values({ id: ws, name: "Casa" });
     await expect(
@@ -33,7 +33,7 @@ describe("members.user_id aponta para um usuário (F2-09)", () => {
     ).rejects.toMatchObject({ cause: { code: FK } });
   });
 
-  it("membro com usuário que existe é aceito", async () => {
+  it("a member with an existing user is accepted", async () => {
     const ws = newId();
     const user = newId();
     await addAuthUser(ctx.db, user);
@@ -52,7 +52,7 @@ describe("members.user_id aponta para um usuário (F2-09)", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("um usuário que pertence a uma casa não pode ser apagado", async () => {
+  it("a user that belongs to a household can't be deleted", async () => {
     const user = newId();
     await addAuthUser(ctx.db, user);
     await createHouse(ctx.db, user, { name: "Casa X", displayName: "Eu" });
@@ -61,7 +61,7 @@ describe("members.user_id aponta para um usuário (F2-09)", () => {
     ).rejects.toMatchObject({ cause: { code: FK } });
   });
 
-  it("createHouse com usuário que não existe falha e não deixa casa pela metade", async () => {
+  it("createHouse with an unknown user fails and leaves no half-made household", async () => {
     await expect(
       createHouse(ctx.db, newId(), {
         name: "Casa Fantasma",

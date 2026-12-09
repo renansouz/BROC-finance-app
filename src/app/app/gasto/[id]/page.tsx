@@ -1,10 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExpenseForm } from "@/app/app/lancar/form";
-import { FormShell } from "@/components/form-shell";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
   defaultBillMethod,
@@ -13,12 +9,16 @@ import {
   firstName,
   requireUser,
   todayIn,
-} from "@/lib/session";
+} from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { FormShell } from "@/ui/form-shell";
 import { RefundCard } from "./refund";
 
 export const generateMetadata = () => pageMeta((m) => m.expense.editTitle);
 
-export default function EditarGastoPage({
+export default function EditExpensePage({
   params,
 }: PageProps<"/app/gasto/[id]">) {
   return (
@@ -34,7 +34,6 @@ async function Gate({ params }: Pick<PageProps<"/app/gasto/[id]">, "params">) {
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
   const { id } = await params;
-  // Só quem anotou edita; para os outros o gasto "não existe" aqui.
   const expense = await expenseToEdit(house, id);
   if (!expense) notFound();
   const data = await expenseFormData(house);
@@ -58,9 +57,7 @@ async function Gate({ params }: Pick<PageProps<"/app/gasto/[id]">, "params">) {
   return (
     <>
       <ExpenseForm
-        // O Next guarda a tela anterior ao navegar. Sem esta chave, reabrir o mesmo
-        // gasto depois de editar mostrava os valores velhos (achado no teste de
-        // navegador): a chave muda com os dados e o formulário nasce de novo.
+        // The router cache keeps the old screen. The key forces a fresh form after an edit.
         key={JSON.stringify(expense)}
         today={todayIn(house)}
         methods={data.methods.map((x) => ({

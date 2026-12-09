@@ -1,51 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { computeStreak, reminderFor } from "@/domain/streak/rules";
+import { computeStreak, reminderFor } from "@/modules/finance/streak/rules";
 
 const T = "2026-12-04";
 
-describe("sequência de dias anotando (F5-13)", () => {
-  it("sem nenhum dia, a sequência é zero", () => {
+describe("logging streak", () => {
+  it("no days means a zero streak", () => {
     expect(computeStreak([], T)).toEqual({ current: 0, doneToday: false });
   });
 
-  it("só hoje conta 1 e já está feito", () => {
+  it("only today counts 1 and is done", () => {
     expect(computeStreak([T], T)).toEqual({ current: 1, doneToday: true });
   });
 
-  it("dias seguidos até hoje somam", () => {
+  it("consecutive days up to today add up", () => {
     expect(computeStreak(["2026-12-02", "2026-12-03", T], T)).toEqual({
       current: 3,
       doneToday: true,
     });
   });
 
-  it("sem hoje, a sequência de ontem continua viva (dá tempo de anotar)", () => {
+  it("without today, yesterday's streak is still alive (there's time to log)", () => {
     expect(computeStreak(["2026-12-02", "2026-12-03"], T)).toEqual({
       current: 2,
       doneToday: false,
     });
   });
 
-  it("sem hoje nem ontem, a sequência acabou", () => {
+  it("without today or yesterday, the streak is over", () => {
     expect(computeStreak(["2026-12-01", "2026-12-02"], T)).toEqual({
       current: 0,
       doneToday: false,
     });
   });
 
-  it("um buraco quebra a sequência: só conta o trecho mais recente", () => {
+  it("a gap breaks the streak: only the latest run counts", () => {
     expect(
       computeStreak([T, "2026-12-03", "2026-12-01", "2026-11-30"], T),
     ).toEqual({ current: 2, doneToday: true });
   });
 
-  it("repetidos e fora de ordem não mudam o resultado", () => {
+  it("duplicates and order don't change the result", () => {
     expect(
       computeStreak([T, "2026-12-03", T, "2026-12-03", "2026-12-02"], T),
     ).toEqual({ current: 3, doneToday: true });
   });
 
-  it("dia no futuro não conta", () => {
+  it("a future day doesn't count", () => {
     expect(computeStreak(["2026-12-05", "2026-12-06"], T)).toEqual({
       current: 0,
       doneToday: false,
@@ -56,13 +56,13 @@ describe("sequência de dias anotando (F5-13)", () => {
     });
   });
 
-  it("atravessa a virada de mês e de ano", () => {
+  it("crosses month and year boundaries", () => {
     expect(
       computeStreak(["2026-12-30", "2026-12-31", "2027-01-01"], "2027-01-01"),
     ).toEqual({ current: 3, doneToday: true });
   });
 
-  it("atravessa o 29 de fevereiro de ano bissexto e não inventa o de ano comum", () => {
+  it("crosses Feb 29 in a leap year and doesn't invent it in a common year", () => {
     expect(
       computeStreak(["2028-02-28", "2028-02-29", "2028-03-01"], "2028-03-01"),
     ).toEqual({ current: 3, doneToday: true });
@@ -73,35 +73,35 @@ describe("sequência de dias anotando (F5-13)", () => {
   });
 });
 
-describe("qual lembrete mostrar (F5-13)", () => {
-  it("quem nunca anotou à mão não recebe cobrança", () => {
+describe("which reminder to show", () => {
+  it("someone who never logged by hand gets no nudge", () => {
     expect(reminderFor({ current: 0, doneToday: false }, false)).toEqual({
       kind: "none",
     });
   });
 
-  it("já anotou hoje: só mostra a sequência", () => {
+  it("already logged today: just shows the streak", () => {
     expect(reminderFor({ current: 4, doneToday: true }, true)).toEqual({
       kind: "done",
       days: 4,
     });
   });
 
-  it("sequência viva e hoje em aberto: lembra de manter", () => {
+  it("alive streak and today still open: reminds to keep it", () => {
     expect(reminderFor({ current: 3, doneToday: false }, true)).toEqual({
       kind: "keep",
       days: 3,
     });
   });
 
-  it("com 1 dia de sequência e hoje em aberto, já vale manter", () => {
+  it("a 1-day streak with today open is still worth keeping", () => {
     expect(reminderFor({ current: 1, doneToday: false }, true)).toEqual({
       kind: "keep",
       days: 1,
     });
   });
 
-  it("sequência quebrada, mas já anotou antes: convida a recomeçar, sem culpa", () => {
+  it("broken streak but logged before: invites a fresh start, no guilt", () => {
     expect(reminderFor({ current: 0, doneToday: false }, true)).toEqual({
       kind: "restart",
     });

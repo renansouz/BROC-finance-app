@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { sendMail } from "@/lib/mail";
+import { sendMail } from "@/core/mail";
 
 const cfg = { apiKey: "re_test", from: "BROC <oi@exemplo.com>" };
 
 describe("sendMail", () => {
-  it("manda para a Resend com a chave no cabeçalho e o corpo certo", async () => {
+  it("sends to Resend with the key in the header and the right body", async () => {
     const fetcher = vi.fn(async () => new Response("{}", { status: 200 }));
     await sendMail(
       cfg,
@@ -27,7 +27,7 @@ describe("sendMail", () => {
     });
   });
 
-  it("falha alto quando o provedor recusa, sem vazar a chave", async () => {
+  it("fails loud when the provider refuses, without leaking the key", async () => {
     const fetcher = vi.fn(async () => new Response("no", { status: 403 }));
     await expect(
       sendMail(

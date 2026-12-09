@@ -8,7 +8,7 @@ export default defineConfig({
     },
   },
   test: {
-    // Testes rápidos. Os de banco ficam em vitest.db.config.mts e nunca pulam.
+    // Fast tests. DB tests live in vitest.db.config.mts and never skip.
     include: ["tests/**/*.test.{ts,tsx}", "src/**/*.test.{ts,tsx}"],
     exclude: ["tests/integration/**", "node_modules/**"],
     allowOnly: false,

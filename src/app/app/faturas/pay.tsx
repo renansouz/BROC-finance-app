@@ -1,23 +1,23 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { type FormState, payStatementAction } from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
+import type { FormState } from "@/core/action-kit";
+import type { Messages } from "@/core/i18n";
+import { payStatementAction } from "@/modules/finance/actions";
+import { Button } from "@/ui/button";
+import { FormMessage } from "@/ui/form-message";
 
 type Props = {
   cardAccountId: string;
   statementMonth: string;
-  openLabel: string; // valor em aberto, já no formato do Brasil
+  openLabel: string; // already formatted
   today: string;
   sources: { accountId: string; name: string }[];
   copy: Messages["statements"];
   errors: Messages["errors"];
 };
 
-// Registrar o pagamento de uma fatura. A chave nasce ao abrir o formulário: clique
-// duplo grava um pagamento só.
+// The key is created on open, so a double tap saves one payment.
 export function PayStatement({
   cardAccountId,
   statementMonth,

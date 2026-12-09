@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cssVarName, palette } from "@/design/tokens";
+import { cssVarName, palette } from "@/ui/tokens";
 
 const css = readFileSync("src/app/globals.css", "utf8").toLowerCase();
 const marker = ".dark {";
@@ -10,21 +10,20 @@ const darkPart = css.slice(split);
 
 const keys = Object.keys(palette.light) as (keyof typeof palette.light)[];
 
-describe("globals.css segue a paleta", () => {
-  it("o app é claro mesmo com o sistema no escuro (S-72)", () => {
+describe("globals.css follows the palette", () => {
+  it("the app stays light even with the system in dark mode", () => {
     expect(css).not.toContain("prefers-color-scheme: dark");
     expect(css).toContain("color-scheme: light;");
   });
 
-  it("tem o bloco do modo escuro depois do claro", () => {
+  it("has the dark block after the light one", () => {
     expect(split).toBeGreaterThan(0);
   });
 
-  // Um teste por modo: se faltar cor, a lista mostra exatamente quais.
   it.each([
     ["claro", lightPart, palette.light],
     ["escuro", darkPart, palette.dark],
-  ] as const)("modo %s declara toda a paleta", (_, part, colors) => {
+  ] as const)("%s mode declares the whole palette", (_, part, colors) => {
     const missing = keys.filter(
       (k) => !part.includes(`${cssVarName(k)}: ${colors[k]};`),
     );

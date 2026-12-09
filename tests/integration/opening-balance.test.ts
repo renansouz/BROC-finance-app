@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { authUsers, financialAccounts } from "@/db/schema";
-import { withWorkspace } from "@/db/with-workspace";
-import { createHouse } from "@/domain/households/service";
-import { setOpeningBalance } from "@/domain/ledger/opening-balance";
-import { type Actor, getAvailability } from "@/domain/ledger/service";
+import { authUsers, financialAccounts } from "@/core/db/schema";
+import { withWorkspace } from "@/core/db/with-workspace";
+import { createHouse } from "@/core/households/service";
 import { newId } from "@/lib/ids";
+import { setOpeningBalance } from "@/modules/finance/ledger/opening-balance";
+import { type Actor, getAvailability } from "@/modules/finance/ledger/service";
 import { resetTestDatabase } from "./helpers/test-db";
 
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -55,7 +55,7 @@ async function balanceOf(h: House, accountId: string) {
   return Number(res.rows[0]?.balance_minor);
 }
 
-describe("saldo de abertura (F2-19)", () => {
+describe("opening balance", () => {
   let h: House;
   let other: House;
   let avail: House;
@@ -71,7 +71,7 @@ describe("saldo de abertura (F2-19)", () => {
     await ctx.pool.end();
   });
 
-  it("saldo positivo vira um ajuste de entrada e aparece no saldo da conta", async () => {
+  it("a positive balance becomes an inbound adjustment and shows in the account balance", async () => {
     const acc = await addAccount(h.workspaceId, "checking", "Corrente");
     const row = await open(h, {
       accountId: acc,
@@ -90,7 +90,7 @@ describe("saldo de abertura (F2-19)", () => {
     expect(await balanceOf(h, acc)).toBe(150000);
   });
 
-  it("saldo negativo vira um ajuste de saída", async () => {
+  it("a negative balance becomes an outbound adjustment", async () => {
     const acc = await addAccount(h.workspaceId, "checking", "Cheque especial");
     const row = await open(h, {
       accountId: acc,
@@ -101,21 +101,21 @@ describe("saldo de abertura (F2-19)", () => {
     expect(await balanceOf(h, acc)).toBe(-5000);
   });
 
-  it("saldo zero é recusado", async () => {
+  it("a zero balance is rejected", async () => {
     const acc = await addAccount(h.workspaceId, "savings", "Zerada");
     await expect(
       open(h, { accountId: acc, balanceMinor: 0, date: "2026-11-01" }),
     ).rejects.toMatchObject({ code: "invalid_input" });
   });
 
-  it("valor com casa decimal é recusado", async () => {
+  it("a decimal amount is rejected", async () => {
     const acc = await addAccount(h.workspaceId, "savings", "Quebrada");
     await expect(
       open(h, { accountId: acc, balanceMinor: 10.5, date: "2026-11-01" }),
     ).rejects.toMatchObject({ code: "invalid_input" });
   });
 
-  it("campo desconhecido é recusado", async () => {
+  it("an unknown field is rejected", async () => {
     const acc = await addAccount(h.workspaceId, "savings", "Extra");
     await expect(
       open(h, {
@@ -127,7 +127,7 @@ describe("saldo de abertura (F2-19)", () => {
     ).rejects.toMatchObject({ code: "invalid_input" });
   });
 
-  it("a conta só aceita um saldo inicial", async () => {
+  it("the account only accepts one opening balance", async () => {
     const acc = await addAccount(h.workspaceId, "savings", "Poupança");
     await open(h, { accountId: acc, balanceMinor: 20000, date: "2026-11-01" });
     await expect(
@@ -136,14 +136,14 @@ describe("saldo de abertura (F2-19)", () => {
     expect(await balanceOf(h, acc)).toBe(20000);
   });
 
-  it("conta de outra casa não aceita saldo inicial", async () => {
+  it("another household's account doesn't accept an opening balance", async () => {
     const foreign = await addAccount(other.workspaceId, "checking", "Alheia");
     await expect(
       open(h, { accountId: foreign, balanceMinor: 1000, date: "2026-11-01" }),
     ).rejects.toMatchObject({ code: "account_not_found" });
   });
 
-  it("o disponível livre soma as contas livres e o VR fica separado", async () => {
+  it("free money sums the free accounts and VR stays apart", async () => {
     const w = avail.workspaceId;
     const checking = await addAccount(w, "checking", "Corrente");
     const savings = await addAccount(w, "savings", "Poupança");

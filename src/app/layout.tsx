@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { LangSync } from "@/components/lang-sync-server";
-import { defaultLocale } from "@/i18n/config";
+import { defaultLocale } from "@/core/i18n/config";
 import { SPLASH_INIT_SCRIPT } from "@/lib/splash";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { LangSync } from "@/ui/lang-sync-server";
 import { display, mono, sans } from "./fonts";
 import "./globals.css";
 
@@ -29,11 +29,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: texto fixo de src/lib/theme.ts, sem dado do usuário
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: static script from lib/theme.ts, no user data
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
         />
         <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: texto fixo de src/lib/splash.ts, sem dado do usuário
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: static script from lib/splash.ts, no user data
           dangerouslySetInnerHTML={{ __html: SPLASH_INIT_SCRIPT }}
         />
       </head>

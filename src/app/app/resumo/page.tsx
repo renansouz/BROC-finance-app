@@ -1,26 +1,28 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageShell } from "@/components/page-shell";
-import { fill } from "@/i18n";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { addMonths } from "@/lib/dates";
-import { monthName } from "@/lib/day-label";
-import { formatMoney } from "@/lib/money";
-import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
   firstName,
   requireUser,
   summaryOf,
   todayIn,
-} from "@/lib/session";
+} from "@/core/auth/session";
+import { fill } from "@/core/i18n";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { addMonths } from "@/lib/dates";
+import { monthName } from "@/lib/day-label";
+import { formatMoney } from "@/lib/money";
+import { PageShell } from "@/ui/page-shell";
 
 export const generateMetadata = () => pageMeta((m) => m.summary.metaTitle);
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export default function ResumoPage({ searchParams }: PageProps<"/app/resumo">) {
+export default function SummaryPage({
+  searchParams,
+}: PageProps<"/app/resumo">) {
   return (
     <PageShell backHref="/app" back={(m) => m.summary.back}>
       <Summary searchParams={searchParams} />
@@ -37,7 +39,7 @@ async function Summary({
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
   const today = todayIn(house);
-  const asked = (await searchParams).mes;
+  const asked = (await searchParams).month;
   const month =
     typeof asked === "string" && MONTH.test(asked) ? asked : today.slice(0, 7);
   const s = await summaryOf(house, month);
@@ -67,7 +69,7 @@ async function Summary({
     <>
       <section className="flex items-center justify-between pt-[clamp(0.5rem,2dvh,1rem)] pb-3 animate-rise">
         <Link
-          href={`/app/resumo?mes=${prev}`}
+          href={`/app/resumo?month=${prev}`}
           aria-label={m.summary.previous}
           className={navLink}
         >
@@ -80,7 +82,7 @@ async function Summary({
           <span className="min-h-11 min-w-9" aria-hidden="true" />
         ) : (
           <Link
-            href={`/app/resumo?mes=${nextMonth}`}
+            href={`/app/resumo?month=${nextMonth}`}
             aria-label={m.summary.next}
             className={navLink}
           >

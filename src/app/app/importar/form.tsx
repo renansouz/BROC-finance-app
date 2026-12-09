@@ -1,10 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import { type ImportState, importSheetAction } from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { groupRowErrors } from "@/domain/imports/sheet";
-import type { Messages } from "@/i18n";
+import type { Messages } from "@/core/i18n";
+import { type ImportState, importSheetAction } from "@/modules/finance/actions";
+import { groupRowErrors } from "@/modules/finance/imports/sheet";
+import { Button } from "@/ui/button";
 
 type Props = { copy: Messages["sheet"]; errors: Messages["errors"] };
 const SHOWN = 10;

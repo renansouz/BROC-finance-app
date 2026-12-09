@@ -1,24 +1,24 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import {
-  deleteBenefitCredit,
-  listBenefitCredits,
-  listMyBenefits,
-  recordBenefitCredit,
-} from "@/domain/benefits/service";
-import { listMonth, recordExpense } from "@/domain/expenses/service";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
-} from "@/domain/households/service";
-import { getAvailability } from "@/domain/ledger/service";
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
+import {
+  deleteBenefitCredit,
+  listBenefitCredits,
+  listMyBenefits,
+  recordBenefitCredit,
+} from "@/modules/finance/benefits/service";
+import { listMonth, recordExpense } from "@/modules/finance/expenses/service";
+import { getAvailability } from "@/modules/finance/ledger/service";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -34,33 +34,33 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família Teste",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
   const people = await read((tx) => listPeople(tx));
-  const renan = people.find((p) => p.displayName === "Renan");
-  const nicole = people.find((p) => p.displayName === "Nicole");
-  if (!renan || !nicole) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan.memberId, {
+  const leo = people.find((p) => p.displayName === "Leo");
+  const ana = people.find((p) => p.displayName === "Ana");
+  if (!leo || !ana) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo.memberId, {
     items: [
-      { name: "Pix Renan", kind: "pix", payer: "shared" },
-      { name: "VR Renan", kind: "benefit", payer: "me" },
+      { name: "Pix Leo", kind: "pix", payer: "shared" },
+      { name: "VR Leo", kind: "benefit", payer: "me" },
     ],
   });
-  await createPaymentMethods(ctx.db, workspaceId, nicole.memberId, {
-    items: [{ name: "Pix Nicole", kind: "pix", payer: "me" }],
+  await createPaymentMethods(ctx.db, workspaceId, ana.memberId, {
+    items: [{ name: "Pix Ana", kind: "pix", payer: "me" }],
   });
   const methods = await read((tx) => listPaymentMethods(tx));
   const cats = await read((tx) => listCategories(tx));
   const inst = (n: string) => methods.find((m) => m.name === n)?.instrumentId;
-  const actor = { workspaceId, memberId: renan.memberId };
-  const nicoleActor = { workspaceId, memberId: nicole.memberId };
+  const actor = { workspaceId, memberId: leo.memberId };
+  const anaActor = { workspaceId, memberId: ana.memberId };
   const credit = (extra: Record<string, unknown> = {}, who = actor) =>
     recordBenefitCredit(ctx.db, who, {
-      instrumentId: inst("VR Renan"),
+      instrumentId: inst("VR Leo"),
       amountMinor: 80_000,
       date: "2026-12-05",
       key: newId(),
@@ -72,7 +72,7 @@ async function family() {
   return {
     workspaceId,
     actor,
-    nicoleActor,
+    anaActor,
     inst,
     credit,
     mine,
@@ -88,8 +88,8 @@ const codeOf = (p: Promise<unknown>) =>
     (e) => (e as { code?: string }).code ?? String(e),
   );
 
-describe("VR: recarga e saldo (E7)", () => {
-  it("a recarga aumenta o saldo do VR e não mexe no saldo livre", async () => {
+describe("VR: top-up and balance", () => {
+  it("a top-up raises the VR balance and leaves free money alone", async () => {
     const f = await family();
     const before = await f.avail();
     await f.credit();
@@ -97,16 +97,16 @@ describe("VR: recarga e saldo (E7)", () => {
     expect(after.benefitMinor - before.benefitMinor).toBe(80_000);
     expect(after.freeMinor).toBe(before.freeMinor);
     const [vr] = await f.mine();
-    expect(vr).toMatchObject({ name: "VR Renan", balanceMinor: 80_000 });
+    expect(vr).toMatchObject({ name: "VR Leo", balanceMinor: 80_000 });
   });
 
-  it("gasto em alimentação no VR desconta do saldo; recarga não entra no consumo", async () => {
+  it("a food expense on VR lowers the balance; a top-up isn't spending", async () => {
     const f = await family();
     await f.credit();
     await recordExpense(ctx.db, f.actor, {
       amountMinor: 12_500,
       categoryId: f.food,
-      instrumentId: f.inst("VR Renan"),
+      instrumentId: f.inst("VR Leo"),
       belongsTo: "me",
       purchaseDate: "2026-12-06",
       key: newId(),
@@ -117,23 +117,21 @@ describe("VR: recarga e saldo (E7)", () => {
     expect(month.totalMinor).toBe(12_500);
   });
 
-  it("quem não tem VR não vê nada de VR", async () => {
+  it("someone without VR sees nothing about VR", async () => {
     const f = await family();
     await f.credit();
-    expect(await f.mine(f.nicoleActor)).toEqual([]);
+    expect(await f.mine(f.anaActor)).toEqual([]);
   });
 
-  it("só recarrega o próprio VR, e só em meio de VR", async () => {
+  it("only tops up your own VR, and only on a VR method", async () => {
     const f = await family();
-    expect(await codeOf(f.credit({}, f.nicoleActor))).toBe(
-      "instrument_not_yours",
-    );
-    expect(await codeOf(f.credit({ instrumentId: f.inst("Pix Renan") }))).toBe(
+    expect(await codeOf(f.credit({}, f.anaActor))).toBe("instrument_not_yours");
+    expect(await codeOf(f.credit({ instrumentId: f.inst("Pix Leo") }))).toBe(
       "not_benefit",
     );
   });
 
-  it("a mesma chave grava uma recarga só", async () => {
+  it("the same key saves one top-up", async () => {
     const f = await family();
     const key = newId();
     const a = await f.credit({ key });
@@ -142,13 +140,13 @@ describe("VR: recarga e saldo (E7)", () => {
     expect((await f.mine())[0]?.balanceMinor).toBe(80_000);
   });
 
-  it("lista as últimas recargas e permite desfazer só a própria", async () => {
+  it("lists the latest top-ups and only allows undoing your own", async () => {
     const f = await family();
     const a = await f.credit({ amountMinor: 50_000, date: "2026-11-05" });
     await f.credit({ amountMinor: 80_000, date: "2026-12-05" });
     let list = await f.read((tx) => listBenefitCredits(tx, f.actor.memberId));
     expect(list.map((c) => c.amountMinor)).toEqual([80_000, 50_000]);
-    expect(await codeOf(deleteBenefitCredit(ctx.db, f.nicoleActor, a.id))).toBe(
+    expect(await codeOf(deleteBenefitCredit(ctx.db, f.anaActor, a.id))).toBe(
       "credit_not_found",
     );
     await deleteBenefitCredit(ctx.db, f.actor, a.id);
@@ -157,7 +155,7 @@ describe("VR: recarga e saldo (E7)", () => {
     expect((await f.mine())[0]?.balanceMinor).toBe(80_000);
   });
 
-  it("entrada inválida é recusada", async () => {
+  it("invalid input is rejected", async () => {
     const f = await family();
     for (const bad of [
       { amountMinor: 0 },
@@ -170,7 +168,7 @@ describe("VR: recarga e saldo (E7)", () => {
     }
   });
 
-  it("outra casa não vê o VR", async () => {
+  it("another household can't see the VR", async () => {
     const a = await family();
     const b = await family();
     await a.credit();

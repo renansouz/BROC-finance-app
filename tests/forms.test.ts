@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ptBR } from "@/i18n/messages/pt-BR";
 import {
   afterSignUpPath,
-  parsePayment,
   parsePeople,
   parseSignIn,
   parseSignUp,
   parseStart,
   safeNext,
-} from "@/lib/forms";
-import { stepPath } from "@/lib/onboarding";
+} from "@/core/forms";
+import { ptBR } from "@/core/i18n/messages/pt-BR";
+import { stepPath } from "@/core/onboarding";
+import { parsePayment } from "@/modules/finance/forms";
 
 const form = (data: Record<string, string>) => {
   const f = new FormData();
@@ -18,25 +18,25 @@ const form = (data: Record<string, string>) => {
 };
 
 describe("parseSignUp", () => {
-  it("aceita dados válidos e normaliza o e-mail", () => {
+  it("accepts valid data and normalizes the email", () => {
     const r = parseSignUp(
       form({
-        name: "  Renan ",
-        email: " Renan@Example.COM ",
+        name: "  Leo ",
+        email: " Leo@Example.COM ",
         password: "senha-forte-1",
       }),
     );
     expect(r).toEqual({
       ok: true,
       data: {
-        name: "Renan",
-        email: "renan@example.com",
+        name: "Leo",
+        email: "leo@example.com",
         password: "senha-forte-1",
       },
     });
   });
 
-  it("aponta cada campo errado com a mensagem em português", () => {
+  it("flags each bad field with its error code", () => {
     const r = parseSignUp(
       form({ name: " ", email: "sem-arroba", password: "curta" }),
     );
@@ -50,14 +50,14 @@ describe("parseSignUp", () => {
     expect(r.values).toEqual({ name: " ", email: "sem-arroba" });
   });
 
-  it("nunca devolve a senha nos valores para refazer o formulário", () => {
+  it("never returns the password in the form values", () => {
     const r = parseSignUp(form({ name: "", email: "", password: "x" }));
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.values).not.toHaveProperty("password");
   });
 
-  it("recusa senha acima de 128 caracteres", () => {
+  it("rejects a password over 128 chars", () => {
     const r = parseSignUp(
       form({ name: "A", email: "a@b.co", password: "x".repeat(129) }),
     );
@@ -66,21 +66,21 @@ describe("parseSignUp", () => {
     expect(r.fieldErrors.password).toBe("password.tooLong");
   });
 
-  it("trata campo ausente como vazio", () => {
+  it("treats a missing field as empty", () => {
     const r = parseSignUp(new FormData());
     expect(r.ok).toBe(false);
   });
 });
 
 describe("parseSignIn", () => {
-  it("aceita e-mail e qualquer senha não vazia", () => {
+  it("accepts an email and any non-empty password", () => {
     expect(parseSignIn(form({ email: "a@b.co", password: "x" }))).toEqual({
       ok: true,
       data: { email: "a@b.co", password: "x" },
     });
   });
 
-  it("pede a senha quando vazia", () => {
+  it("asks for the password when empty", () => {
     const r = parseSignIn(form({ email: "a@b.co", password: "" }));
     expect(r.ok).toBe(false);
     if (r.ok) return;
@@ -88,15 +88,15 @@ describe("parseSignIn", () => {
   });
 });
 
-describe("parseStart (sozinho ou em família)", () => {
-  it("sozinho não pede nome", () => {
+describe("parseStart (solo or family)", () => {
+  it("solo doesn't ask for a name", () => {
     expect(parseStart(form({ kind: "individual", name: "" }))).toEqual({
       ok: true,
       data: { kind: "individual" },
     });
   });
 
-  it("família apara o nome", () => {
+  it("family trims the name", () => {
     expect(
       parseStart(form({ kind: "family", name: "  Família Silva " })),
     ).toEqual({
@@ -105,7 +105,7 @@ describe("parseStart (sozinho ou em família)", () => {
     });
   });
 
-  it("família sem nome ou com nome longo", () => {
+  it("family without a name or with a long name", () => {
     const vazio = parseStart(form({ kind: "family", name: " " }));
     const longo = parseStart(form({ kind: "family", name: "a".repeat(81) }));
     expect(vazio.ok || longo.ok).toBe(false);
@@ -114,7 +114,7 @@ describe("parseStart (sozinho ou em família)", () => {
     expect(longo.fieldErrors.name).toBe("family.tooLong");
   });
 
-  it("sem escolha, pede para escolher", () => {
+  it("no choice asks to choose", () => {
     const r = parseStart(form({ kind: "" }));
     expect(r.ok).toBe(false);
     if (r.ok) return;
@@ -122,15 +122,15 @@ describe("parseStart (sozinho ou em família)", () => {
   });
 });
 
-describe("catálogo pt-BR", () => {
-  it("todo código de erro tem texto", () => {
+describe("pt-BR catalog", () => {
+  it("every error code has copy", () => {
     for (const [k, v] of Object.entries(ptBR.errors)) {
       expect(v.trim().length, k).toBeGreaterThan(0);
     }
   });
 });
 
-describe("safeNext (evita redirecionar para fora do app)", () => {
+describe("safeNext (no redirects outside the app)", () => {
   it.each([
     ["/app", "/app"],
     ["/app/gastos?mes=2026-12", "/app/gastos?mes=2026-12"],
@@ -138,7 +138,7 @@ describe("safeNext (evita redirecionar para fora do app)", () => {
       "/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     ],
-  ])("aceita %s", (input, out) => {
+  ])("accepts %s", (input, out) => {
     expect(safeNext(input)).toBe(out);
   });
 
@@ -160,14 +160,14 @@ describe("safeNext (evita redirecionar para fora do app)", () => {
   });
 });
 
-describe("afterSignUpPath (para onde vai quem acabou de criar a conta)", () => {
-  it("segue o convite quando veio de um", () => {
+describe("afterSignUpPath (where a new account goes)", () => {
+  it("follows the invite when it came from one", () => {
     expect(
       afterSignUpPath("/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
     ).toBe("/convite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
   });
   it.each([[null], [""], ["/app"], ["https://golpe.com"], ["/convite/x"]])(
-    "sem convite válido (%s) começa a casa nova",
+    "without a valid invite (%s) starts a new household",
     (input) => {
       expect(afterSignUpPath(input)).toBe("/comecar");
     },
@@ -180,19 +180,19 @@ describe("parsePeople", () => {
     for (const n of names) f.append("names", n);
     return f;
   };
-  it("apara e ignora campos vazios", () => {
-    expect(parsePeople(multi([" Nicole ", "", "Mãe"]))).toEqual({
+  it("trims and ignores empty fields", () => {
+    expect(parsePeople(multi([" Ana ", "", "Mãe"]))).toEqual({
       ok: true,
-      data: { names: ["Nicole", "Mãe"] },
+      data: { names: ["Ana", "Mãe"] },
     });
   });
-  it("pede pelo menos um nome", () => {
+  it("asks for at least one name", () => {
     const r = parsePeople(multi(["", " "]));
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.fieldErrors.names).toBe("people.required");
   });
-  it("no máximo 8 e cada nome até 60", () => {
+  it("at most 8, each name up to 60", () => {
     const muitos = parsePeople(
       multi(Array.from({ length: 9 }, (_, i) => `P${i}`)),
     );
@@ -206,7 +206,7 @@ describe("parsePeople", () => {
 
 describe("parsePayment", () => {
   const withItems = (v: string) => form({ items: v });
-  it("aceita a lista e apara os nomes", () => {
+  it("accepts the list and trims the names", () => {
     const r = parsePayment(
       withItems(
         JSON.stringify([{ name: " Pix ", kind: "pix", payer: "shared" }]),
@@ -232,7 +232,7 @@ describe("parsePayment", () => {
     ],
     [
       "quem paga inventado",
-      JSON.stringify([{ name: "Pix", kind: "pix", payer: "Nicole" }]),
+      JSON.stringify([{ name: "Pix", kind: "pix", payer: "Ana" }]),
       "payment.invalid",
     ],
     [
@@ -255,14 +255,14 @@ describe("parsePayment", () => {
   });
 });
 
-describe("parsePayment: cartão de crédito com fechamento e vencimento", () => {
+describe("parsePayment: credit card with closing and due days", () => {
   const items = (list: unknown[]) => {
     const f = new FormData();
     f.set("items", JSON.stringify(list));
     return parsePayment(f);
   };
   const credit = { name: "Crédito", kind: "credit", payer: "me" };
-  it("crédito leva os dois dias", () => {
+  it("credit takes both days", () => {
     const r = items([{ ...credit, closingDay: 10, dueDay: 20 }]);
     expect(r).toMatchObject({
       ok: true,
@@ -273,7 +273,7 @@ describe("parsePayment: cartão de crédito com fechamento e vencimento", () => 
     ["sem dias", {}],
     ["só o fechamento", { closingDay: 10 }],
     ["só o vencimento", { dueDay: 20 }],
-  ])("crédito %s pede os dois", (_, days) => {
+  ])("credit %s needs both", (_, days) => {
     const r = items([{ ...credit, ...days }]);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.fieldErrors.items).toBe("payment.cardDays");
@@ -282,16 +282,16 @@ describe("parsePayment: cartão de crédito com fechamento e vencimento", () => 
     [{ closingDay: 0, dueDay: 20 }],
     [{ closingDay: 10, dueDay: 32 }],
     [{ closingDay: 1.5, dueDay: 20 }],
-  ])("dia fora de 1 a 31 (%j) é recusado", (days) => {
+  ])("day outside 1 to 31 (%j) is rejected", (days) => {
     expect(items([{ ...credit, ...days }]).ok).toBe(false);
   });
-  it("só o crédito tem esses dias", () => {
+  it("only credit has those days", () => {
     const r = items([
       { name: "Pix", kind: "pix", payer: "me", closingDay: 10, dueDay: 20 },
     ]);
     expect(r.ok).toBe(false);
   });
-  it("os outros meios seguem sem dias", () => {
+  it("other methods have no days", () => {
     expect(items([{ name: "Pix", kind: "pix", payer: "me" }]).ok).toBe(true);
   });
 });

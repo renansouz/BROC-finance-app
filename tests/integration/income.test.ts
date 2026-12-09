@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import { createBill } from "@/domain/bills/service";
-import { recordExpense } from "@/domain/expenses/service";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
-} from "@/domain/households/service";
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
+import { createBill } from "@/modules/finance/bills/service";
+import { recordExpense } from "@/modules/finance/expenses/service";
 import {
   createIncome,
   deleteIncome,
@@ -17,13 +18,12 @@ import {
   setIncomeSkipped,
   undoIncomeReceived,
   updateIncome,
-} from "@/domain/income/service";
+} from "@/modules/finance/income/service";
 import {
   createPaymentMethods,
   listMyPaymentMethods,
-} from "@/domain/payments/service";
-import { monthSummary } from "@/domain/reports/month";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
+import { monthSummary } from "@/modules/finance/reports/month";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -50,24 +50,24 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
   const people = await read((tx) => listPeople(tx));
-  const renan = people.find((p) => p.displayName === "Renan")?.memberId;
-  const nicole = people.find((p) => p.displayName === "Nicole")?.memberId;
-  if (!renan || !nicole) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan, {
-    items: [{ name: "Pix Renan", kind: "pix", payer: "me" }],
+  const leo = people.find((p) => p.displayName === "Leo")?.memberId;
+  const ana = people.find((p) => p.displayName === "Ana")?.memberId;
+  if (!leo || !ana) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo, {
+    items: [{ name: "Pix Leo", kind: "pix", payer: "me" }],
   });
-  const pix = (await read((tx) => listMyPaymentMethods(tx, renan)))[0]
+  const pix = (await read((tx) => listMyPaymentMethods(tx, leo)))[0]
     ?.instrumentId as string;
   const cat = (await read((tx) => listCategories(tx)))[0]?.id as string;
-  const actor = { workspaceId, memberId: renan };
-  const nicoleActor = { workspaceId, memberId: nicole };
+  const actor = { workspaceId, memberId: leo };
+  const anaActor = { workspaceId, memberId: ana };
   const make = (over: Record<string, unknown> = {}) =>
     createIncome(
       ctx.db,
@@ -85,7 +85,7 @@ async function family() {
   return {
     workspaceId,
     actor,
-    nicoleActor,
+    anaActor,
     pix,
     cat,
     make,
@@ -95,8 +95,8 @@ async function family() {
   };
 }
 
-describe("receitas previstas", () => {
-  it("gera o previsto do mês e do seguinte, sem duplicar", async () => {
+describe("expected income", () => {
+  it("generates this month and next, without duplicating", async () => {
     const f = await family();
     await f.make();
     expect((await f.list("2026-12")).map((i) => i.expectedDate)).toEqual([
@@ -109,7 +109,7 @@ describe("receitas previstas", () => {
     expect(await f.list("2027-03")).toHaveLength(1);
   });
 
-  it("recebi: grava o valor e a data reais; desfazer volta para previsto", async () => {
+  it("received: stores the real amount and date; undo goes back to expected", async () => {
     const f = await family();
     await f.make();
     const [inc] = await f.list("2026-12");
@@ -140,7 +140,7 @@ describe("receitas previstas", () => {
     });
   });
 
-  it("não vira gasto nem mexe no consumo do mês", async () => {
+  it("doesn't become an expense or touch the month's spending", async () => {
     const f = await family();
     await f.make();
     const [inc] = await f.list("2026-12");
@@ -152,7 +152,7 @@ describe("receitas previstas", () => {
     expect((await f.summary("2026-12")).totalMinor).toBe(0);
   });
 
-  it("pular tira da previsão e pode ser desfeito", async () => {
+  it("skipping removes it from the forecast and can be undone", async () => {
     const f = await family();
     await f.make();
     const [inc] = await f.list("2026-12");
@@ -162,7 +162,7 @@ describe("receitas previstas", () => {
     expect((await f.summary("2026-12")).forecast.incomeMinor).toBe(500_000);
   });
 
-  it("sobra prevista = receitas - gastos do mês - contas a pagar - parcelas antigas", async () => {
+  it("expected leftover = income - month spending - bills to pay - older installments", async () => {
     const f = await family();
     await f.make();
     await createBill(
@@ -195,12 +195,12 @@ describe("receitas previstas", () => {
     });
   });
 
-  it("sem nenhuma receita cadastrada, avisa que não há previsão", async () => {
+  it("with no income at all, says there's no forecast", async () => {
     const f = await family();
     expect((await f.summary("2026-12")).forecast.hasIncome).toBe(false);
   });
 
-  it("receita só dela: só ela altera; a da casa, qualquer um; pessoa de fora não vê", async () => {
+  it("personal income: only its owner edits; household income, anyone; outsiders can't see it", async () => {
     const f = await family();
     const mine = await f.make({ name: "Freela" });
     const shared = await f.make({
@@ -215,10 +215,10 @@ describe("receitas previstas", () => {
       startMonth: "2026-12",
     };
     expect(
-      await codeOf(updateIncome(ctx.db, f.nicoleActor, mine.id, change, TODAY)),
+      await codeOf(updateIncome(ctx.db, f.anaActor, mine.id, change, TODAY)),
     ).toBe("income_not_found");
-    await updateIncome(ctx.db, f.nicoleActor, shared.id, change, TODAY);
-    expect(await codeOf(deleteIncome(ctx.db, f.nicoleActor, mine.id))).toBe(
+    await updateIncome(ctx.db, f.anaActor, shared.id, change, TODAY);
+    expect(await codeOf(deleteIncome(ctx.db, f.anaActor, mine.id))).toBe(
       "income_not_found",
     );
     await deleteIncome(ctx.db, f.actor, mine.id);
@@ -226,7 +226,7 @@ describe("receitas previstas", () => {
     expect(await other.list("2026-12")).toEqual([]);
   });
 
-  it("entrada inválida é recusada", async () => {
+  it("invalid input is rejected", async () => {
     const f = await family();
     for (const bad of [
       { amountMinor: 0 },

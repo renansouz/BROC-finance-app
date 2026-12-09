@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
+import type { FormState } from "@/core/action-kit";
+import type { Messages } from "@/core/i18n";
+import { useScrollToError } from "@/lib/use-scroll-to-error";
 import {
   deleteExpenseAction,
   expenseAction,
-  type FormState,
   updateExpenseAction,
-} from "@/app/actions";
-import { AddMethod } from "@/components/add-method";
-import { Button } from "@/components/ui/button";
-import { ChipGroup } from "@/components/ui/chip-group";
-import { Field } from "@/components/ui/field";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
-import { useScrollToError } from "@/lib/use-scroll-to-error";
+} from "@/modules/finance/actions";
+import { AddMethod } from "@/modules/finance/components/add-method";
+import { Button } from "@/ui/button";
+import { ChipGroup } from "@/ui/chip-group";
+import { Field } from "@/ui/field";
+import { FormMessage } from "@/ui/form-message";
 
 type Option = { value: string; label: string };
 type MethodOption = Option & { credit: boolean };
@@ -40,12 +40,9 @@ type Props = {
   belongsTo: Option[] | null;
   copy: Messages["expense"];
   errors: Messages["errors"];
-  // Com initial, o formulário edita um gasto existente.
   initial?: ExpenseInitial;
 };
 
-// Anotar ou editar gasto em poucos toques: o valor primeiro (teclado numérico),
-// depois categoria e como pagou. Na família, "de quem é" começa em "Nós".
 export function ExpenseForm({
   today,
   methods: initialMethods,
@@ -68,7 +65,6 @@ export function ExpenseForm({
   useScrollToError(state, formRef);
   const v = { ...initial, ...state.values };
   const [category, setCategory] = useState(v.categoryId ?? "");
-  // Meios cadastrados aqui mesmo ("+ Novo meio") entram na lista e já ficam escolhidos.
   const [methods, setMethods] = useState(initialMethods);
   const [method, setMethod] = useState(v.instrumentId ?? defaultMethod);
   const [owner, setOwner] = useState(
@@ -77,7 +73,7 @@ export function ExpenseForm({
   const [installments, setInstallments] = useState(v.installments ?? "1");
   const [confirming, setConfirming] = useState(false);
   const isCredit = methods.find((m) => m.value === method)?.credit ?? false;
-  // Uma chave por formulário aberto: reenviar (clique duplo, rede lenta) não duplica.
+  // One key per open form, so a resubmit never duplicates.
   const [key] = useState(() => crypto.randomUUID());
   const err = (k: string) => {
     const c = state.fieldErrors?.[k];
@@ -131,7 +127,7 @@ export function ExpenseForm({
               defaultValue={v.amount}
               aria-invalid={err("amount") ? true : undefined}
               aria-describedby={err("amount") ? "amount-erro" : undefined}
-              // biome-ignore lint/a11y/noAutofocus: o valor é o primeiro e quase único campo a digitar
+              // biome-ignore lint/a11y/noAutofocus: amount is the first and main field
               autoFocus={!initial}
               className="min-h-14 w-full bg-transparent font-display text-[clamp(2rem,10vw,2.75rem)] font-bold text-ink tabular-nums placeholder:text-muted/40 focus:outline-none"
             />
@@ -239,12 +235,9 @@ export function ExpenseForm({
         </div>
       </form>
       {initial ? (
-        // Excluir pede um segundo toque, sem janela do navegador no meio.
         <form action={deleteExpenseAction} className="pt-1 pb-2">
           <input type="hidden" name="id" value={initial.id} />
-          {/* key diferente: o React cria outro botão. Sem isso ele reaproveitaria o
-              mesmo, trocando type="button" por "submit" no meio do clique, e o
-              primeiro toque já excluía (achado no teste de navegador). */}
+          {/* new key so React doesn't reuse the button and flip its type mid-tap */}
           {confirming ? (
             <Button
               key="confirmar"

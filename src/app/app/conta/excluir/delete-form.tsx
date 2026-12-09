@@ -1,11 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { deleteAccountAction, type FormState } from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { FormMessage } from "@/components/ui/form-message";
-import { fill, type Messages } from "@/i18n";
+import type { FormState } from "@/core/action-kit";
+import { deleteAccountAction } from "@/core/actions";
+import { fill, type Messages } from "@/core/i18n";
+import { Button } from "@/ui/button";
+import { Field } from "@/ui/field";
+import { FormMessage } from "@/ui/form-message";
 
 type Props = { copy: Messages["deleteAccount"]; errors: Messages["errors"] };
 

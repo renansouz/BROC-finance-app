@@ -1,8 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { PageShell } from "@/components/page-shell";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
+import { BillForm } from "@/app/app/contas/bill-form";
 import {
   billToEdit,
   currentStep,
@@ -11,12 +8,15 @@ import {
   firstName,
   requireUser,
   todayIn,
-} from "@/lib/session";
-import { BillForm } from "../bill-form";
+} from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { PageShell } from "@/ui/page-shell";
 
 export const generateMetadata = () => pageMeta((m) => m.bills.editMetaTitle);
 
-export default function EditarContaPage({
+export default function EditBillPage({
   params,
 }: PageProps<"/app/contas/[id]">) {
   return (

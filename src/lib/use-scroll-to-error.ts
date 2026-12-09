@@ -2,10 +2,8 @@
 
 import { type RefObject, useEffect } from "react";
 
-// Depois de um envio com erro, leva o primeiro aviso (ou campo inválido) para o meio da
-// tela: o erro pode estar fora da parte visível, longe do botão que a pessoa tocou.
-// `state` é o resultado da ação; cada envio devolve um objeto novo, então o aviso
-// aparece de novo mesmo quando o texto do erro é o mesmo.
+// After a failed submit, scroll the first error into view. Each submit returns a
+// new state object, so it fires even when the message repeats.
 export function useScrollToError(
   state: unknown,
   ref: RefObject<HTMLElement | null>,

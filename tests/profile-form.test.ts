@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MAX_AVATAR_CHARS, parseProfile } from "@/lib/forms";
+import { MAX_AVATAR_CHARS, parseProfile } from "@/core/forms";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 function form(over: Record<string, string> = {}) {
   const f = new FormData();
   for (const [k, v] of Object.entries({
-    name: "Renan Silva",
+    name: "Leo Silva",
     avatar: "keep",
     ...over,
   }))
@@ -14,13 +14,13 @@ function form(over: Record<string, string> = {}) {
 }
 
 describe("parseProfile", () => {
-  it("nome limpo e foto mantida", () => {
-    expect(parseProfile(form({ name: "  Renan   Silva " }))).toEqual({
+  it("trimmed name and kept photo", () => {
+    expect(parseProfile(form({ name: "  Leo   Silva " }))).toEqual({
       ok: true,
-      data: { name: "Renan Silva", avatar: "keep" },
+      data: { name: "Leo Silva", avatar: "keep" },
     });
   });
-  it("aceita remover a foto e uma foto nova em data URL", () => {
+  it("accepts removing the photo and a new data URL photo", () => {
     expect(parseProfile(form({ avatar: "remove" }))).toMatchObject({
       ok: true,
       data: { avatar: "remove" },

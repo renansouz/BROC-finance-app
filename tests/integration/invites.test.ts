@@ -1,21 +1,21 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { invites, members } from "@/db/schema";
-import { withUser } from "@/db/with-user";
-import { withWorkspace } from "@/db/with-workspace";
+import { invites, members } from "@/core/db/schema";
+import { withUser } from "@/core/db/with-user";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listMyHouses,
   listPeople,
   onboardingStep,
-} from "@/domain/households/service";
+} from "@/core/households/service";
 import {
   acceptInvite,
   createInvite,
   InviteError,
   previewInvite,
-} from "@/domain/invites/service";
+} from "@/core/invites/service";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -32,21 +32,21 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Casa Teste",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const people = await withWorkspace(ctx.db, workspaceId, (tx) =>
     listPeople(tx),
   );
   const owner = people.find((p) => p.hasLogin);
-  const nicole = people.find((p) => p.displayName === "Nicole");
-  if (!owner || !nicole) throw new Error("cenário incompleto");
+  const ana = people.find((p) => p.displayName === "Ana");
+  if (!owner || !ana) throw new Error("cenário incompleto");
   return {
     userId,
     workspaceId,
     ownerId: owner.memberId,
-    nicoleId: nicole.memberId,
+    anaId: ana.memberId,
   };
 }
 
@@ -63,14 +63,14 @@ function codeOf(p: Promise<unknown>) {
   );
 }
 
-describe("criar convite", () => {
-  it("devolve um token e guarda só o hash dele", async () => {
+describe("create invite", () => {
+  it("returns a token and stores only its hash", async () => {
     const f = await family();
     const { token, expiresAt } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     expect(token.length).toBeGreaterThanOrEqual(40);
     const rows = await withWorkspace(ctx.db, f.workspaceId, (tx) =>
@@ -84,7 +84,7 @@ describe("criar convite", () => {
     expect(days).toBeLessThanOrEqual(7);
   });
 
-  it("recusa pessoa que já tem login e pessoa que não existe", async () => {
+  it("rejects someone who already has a login and someone who doesn't exist", async () => {
     const f = await family();
     expect(
       await codeOf(createInvite(ctx.db, f.workspaceId, f.ownerId, f.ownerId)),
@@ -94,34 +94,29 @@ describe("criar convite", () => {
     ).toBe("member_not_found");
   });
 
-  it("só quem já tem login convida", async () => {
+  it("only someone with a login can invite", async () => {
     const f = await family();
     expect(
-      await codeOf(createInvite(ctx.db, f.workspaceId, f.nicoleId, f.nicoleId)),
+      await codeOf(createInvite(ctx.db, f.workspaceId, f.anaId, f.anaId)),
     ).toBe("forbidden");
   });
 
-  it("não convida alguém de outra casa", async () => {
+  it("can't invite someone from another household", async () => {
     const a = await family();
     const b = await family();
     expect(
-      await codeOf(createInvite(ctx.db, a.workspaceId, a.ownerId, b.nicoleId)),
+      await codeOf(createInvite(ctx.db, a.workspaceId, a.ownerId, b.anaId)),
     ).toBe("member_not_found");
   });
 
-  it("um convite novo cancela o anterior da mesma pessoa", async () => {
+  it("a new invite cancels the previous one for the same person", async () => {
     const f = await family();
-    const first = await createInvite(
-      ctx.db,
-      f.workspaceId,
-      f.ownerId,
-      f.nicoleId,
-    );
+    const first = await createInvite(ctx.db, f.workspaceId, f.ownerId, f.anaId);
     const second = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     expect(await codeOf(previewInvite(ctx.db, first.token))).toBe(
       "invite_invalid",
@@ -130,75 +125,73 @@ describe("criar convite", () => {
   });
 });
 
-describe("ver o convite antes de entrar", () => {
-  it("mostra o nome da casa e o da pessoa, nada mais", async () => {
+describe("preview the invite before joining", () => {
+  it("shows the household name and the person's name, nothing else", async () => {
     const f = await family();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     expect(await previewInvite(ctx.db, token)).toEqual({
       houseName: "Casa Teste",
-      personName: "Nicole",
-      inviterName: "Renan",
+      personName: "Ana",
+      inviterName: "Leo",
     });
   });
 
-  it("token inventado, vazio ou torto dá sempre o mesmo erro", async () => {
+  it("a made-up, empty or malformed token always gives the same error", async () => {
     for (const t of ["", "x", "a".repeat(43), "../../etc", "é".repeat(50)]) {
       expect(await codeOf(previewInvite(ctx.db, t))).toBe("invite_invalid");
     }
   });
 });
 
-describe("aceitar convite", () => {
-  it("liga o login à pessoa que já existia, com os dados dela intactos", async () => {
+describe("accept invite", () => {
+  it("links the login to the existing person, with their data intact", async () => {
     const f = await family();
-    const nicoleUser = await newUser();
+    const anaUser = await newUser();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
-    const r = await acceptInvite(ctx.db, nicoleUser, token);
-    expect(r).toEqual({ workspaceId: f.workspaceId, memberId: f.nicoleId });
-    const houses = await withUser(ctx.db, nicoleUser, (tx) => listMyHouses(tx));
+    const r = await acceptInvite(ctx.db, anaUser, token);
+    expect(r).toEqual({ workspaceId: f.workspaceId, memberId: f.anaId });
+    const houses = await withUser(ctx.db, anaUser, (tx) => listMyHouses(tx));
     expect(houses.map((h) => [h.workspaceId, h.memberId])).toEqual([
-      [f.workspaceId, f.nicoleId],
+      [f.workspaceId, f.anaId],
     ]);
     const people = await withWorkspace(ctx.db, f.workspaceId, (tx) =>
       listPeople(tx),
     );
     expect(people.every((p) => p.hasLogin)).toBe(true);
-    expect(
-      people.find((p) => p.memberId === f.nicoleId)?.holderId,
-    ).toBeTruthy();
+    expect(people.find((p) => p.memberId === f.anaId)?.holderId).toBeTruthy();
   });
 
-  it("depois de aceitar, ela cai no passo de formas de pagamento", async () => {
+  it("after accepting, they land on the payment methods step", async () => {
     const f = await family();
-    const nicoleUser = await newUser();
+    const anaUser = await newUser();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
-    await acceptInvite(ctx.db, nicoleUser, token);
-    const s = await onboardingStep(ctx.db, nicoleUser);
+    await acceptInvite(ctx.db, anaUser, token);
+    const s = await onboardingStep(ctx.db, anaUser);
     expect(s.step).toBe("payment");
   });
 
-  it("vale uma vez só", async () => {
+  it("single use", async () => {
     const f = await family();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     await acceptInvite(ctx.db, await newUser(), token);
     expect(await codeOf(acceptInvite(ctx.db, await newUser(), token))).toBe(
@@ -207,13 +200,13 @@ describe("aceitar convite", () => {
     expect(await codeOf(previewInvite(ctx.db, token))).toBe("invite_invalid");
   });
 
-  it("duas pessoas aceitando ao mesmo tempo: só uma entra", async () => {
+  it("two people accepting at once: only one gets in", async () => {
     const f = await family();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     const [u1, u2] = [await newUser(), await newUser()];
     const results = await Promise.all([
@@ -225,19 +218,19 @@ describe("aceitar convite", () => {
       tx
         .select({ userId: members.userId })
         .from(members)
-        .where(and(eq(members.id, f.nicoleId), isNull(members.deletedAt))),
+        .where(and(eq(members.id, f.anaId), isNull(members.deletedAt))),
     );
     expect(linked).toHaveLength(1);
     expect([u1, u2]).toContain(linked[0]?.userId);
   });
 
-  it("recusa convite vencido", async () => {
+  it("rejects an expired invite", async () => {
     const f = await family();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     await ctx.pool.query(
       "update invites set expires_at = now() - interval '1 second' where workspace_id = $1",
@@ -249,32 +242,31 @@ describe("aceitar convite", () => {
     );
   });
 
-  it("o dono não aceita o próprio convite (já está na casa)", async () => {
+  it("the owner can't accept their own invite (already in the household)", async () => {
     const f = await family();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     expect(await codeOf(acceptInvite(ctx.db, f.userId, token))).toBe(
       "already_member",
     );
-    // e o convite continua valendo para quem deve usar
     expect(await codeOf(previewInvite(ctx.db, token))).toBe("ok");
   });
 
-  it("recusa se a pessoa ganhou login por outro caminho", async () => {
+  it("rejects it if the person got a login some other way", async () => {
     const f = await family();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     await ctx.pool.query("update members set user_id = $1 where id = $2", [
       await newUser(),
-      f.nicoleId,
+      f.anaId,
     ]);
     expect(await codeOf(acceptInvite(ctx.db, await newUser(), token))).toBe(
       "invite_invalid",
@@ -282,32 +274,31 @@ describe("aceitar convite", () => {
   });
 });
 
-describe("isolamento do convite", () => {
-  it("quem só tem o hash não lê convites de outras casas nem lista todos", async () => {
+describe("invite isolation", () => {
+  it("having only the hash doesn't read other households' invites or list them all", async () => {
     const a = await family();
     const b = await family();
-    await createInvite(ctx.db, a.workspaceId, a.ownerId, a.nicoleId);
-    await createInvite(ctx.db, b.workspaceId, b.ownerId, b.nicoleId);
+    await createInvite(ctx.db, a.workspaceId, a.ownerId, a.anaId);
+    await createInvite(ctx.db, b.workspaceId, b.ownerId, b.anaId);
     const seenFromB = await withWorkspace(ctx.db, b.workspaceId, (tx) =>
       tx.select().from(invites),
     );
     expect(seenFromB).toHaveLength(1);
     expect(seenFromB[0]?.workspaceId).toBe(b.workspaceId);
-    // sem casa e sem hash definidos, nenhuma linha aparece
     const none = await withUser(ctx.db, a.userId, (tx) =>
       tx.select().from(invites),
     );
     expect(none).toHaveLength(0);
   });
 
-  it("o aceite registra quem aceitou e quando", async () => {
+  it("accepting records who accepted and when", async () => {
     const f = await family();
     const u = await newUser();
     const { token } = await createInvite(
       ctx.db,
       f.workspaceId,
       f.ownerId,
-      f.nicoleId,
+      f.anaId,
     );
     await acceptInvite(ctx.db, u, token);
     const [row] = await withWorkspace(ctx.db, f.workspaceId, (tx) =>

@@ -1,8 +1,4 @@
 import { redirect } from "next/navigation";
-import { FormShell } from "@/components/form-shell";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
   defaultBillMethod,
@@ -10,12 +6,16 @@ import {
   firstName,
   requireUser,
   todayIn,
-} from "@/lib/session";
+} from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { FormShell } from "@/ui/form-shell";
 import { ExpenseForm } from "./form";
 
 export const generateMetadata = () => pageMeta((m) => m.expense.metaTitle);
 
-export default function LancarPage() {
+export default function NewExpensePage() {
   return (
     <FormShell>
       <Gate />

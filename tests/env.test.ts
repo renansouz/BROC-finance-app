@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "@/lib/env";
+import { parseEnv } from "@/core/env";
 
 const valido = {
   POSTGRES_USER: "broc",
@@ -8,38 +8,38 @@ const valido = {
 };
 
 describe("parseEnv", () => {
-  it("aceita variáveis válidas e monta a DATABASE_URL", () => {
+  it("accepts valid variables and builds DATABASE_URL", () => {
     const env = parseEnv(valido);
     expect(env.DATABASE_URL).toBe(
       "postgresql://broc:senha-de-teste@127.0.0.1:5432/broc_dev",
     );
   });
 
-  it("rejeita variável ausente", () => {
+  it("rejects a missing variable", () => {
     expect(() => parseEnv({ POSTGRES_USER: "broc" })).toThrow();
   });
 
-  it("rejeita variável vazia", () => {
+  it("rejects an empty variable", () => {
     expect(() => parseEnv({ ...valido, POSTGRES_PASSWORD: "" })).toThrow();
   });
 
-  it("codifica caracteres especiais da senha na URL", () => {
+  it("encodes special chars of the password in the URL", () => {
     const env = parseEnv({ ...valido, POSTGRES_PASSWORD: "a@b:c/d" });
     expect(env.DATABASE_URL).toContain("a%40b%3Ac%2Fd");
   });
 
-  it("em produção usa a DATABASE_URL pronta, sem as variáveis locais", () => {
+  it("in production uses the ready DATABASE_URL, without local variables", () => {
     const url =
       "postgresql://dono:segredo@ep-x-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require";
     expect(parseEnv({ DATABASE_URL: url }).DATABASE_URL).toBe(url);
   });
 
-  it("a DATABASE_URL vence as variáveis locais quando as duas existem", () => {
+  it("DATABASE_URL wins over local variables when both exist", () => {
     const url = "postgresql://a:b@host.example/db?sslmode=require";
     expect(parseEnv({ ...valido, DATABASE_URL: url }).DATABASE_URL).toBe(url);
   });
 
-  it("recusa DATABASE_URL que não é de Postgres", () => {
+  it("rejects a DATABASE_URL that isn't Postgres", () => {
     expect(() => parseEnv({ DATABASE_URL: "mysql://a:b@host/db" })).toThrow();
     expect(() => parseEnv({ DATABASE_URL: "não é url" })).toThrow();
   });

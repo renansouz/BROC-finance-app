@@ -3,18 +3,18 @@ import { describe, expect, it } from "vitest";
 import { newId } from "@/lib/ids";
 
 describe("newId", () => {
-  it("gera UUID v7 válido", () => {
+  it("generates a valid UUID v7", () => {
     const id = newId();
     expect(validate(id)).toBe(true);
     expect(version(id)).toBe(7);
   });
 
-  it("não repete em 10 mil gerações", () => {
+  it("no repeats in 10k generations", () => {
     const ids = new Set(Array.from({ length: 10_000 }, () => newId()));
     expect(ids.size).toBe(10_000);
   });
 
-  it("ids de instantes diferentes ordenam por tempo", async () => {
+  it("ids from different instants sort by time", async () => {
     const first = newId();
     await new Promise((resolve) => setTimeout(resolve, 5));
     const second = newId();

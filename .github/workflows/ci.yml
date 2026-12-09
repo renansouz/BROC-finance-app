@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, platform]
   pull_request:
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
       - run: pnpm build
 
   db:
-    # Testes no Postgres: isolamento por casa (RLS), ledger, auditoria e login.
+    # Postgres suite: household isolation (RLS), ledger, audit and auth.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -59,6 +59,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Valores só de teste, públicos de propósito: o banco existe apenas durante o job.
+      # Test-only values, public on purpose: the DB only lives during the job.
       - run: printf 'POSTGRES_USER=broc\nPOSTGRES_PASSWORD=ci-only-not-a-secret\nPOSTGRES_DB=broc_dev\nBETTER_AUTH_SECRET=ci-only-not-a-secret-but-long-enough-32\nBETTER_AUTH_URL=http://localhost:3000\n' > .env
       - run: pnpm test:db

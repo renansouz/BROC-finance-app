@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBill, parseBillPayment } from "@/lib/forms";
+import { parseBill, parseBillPayment } from "@/modules/finance/forms";
 
 const C = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const I = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
@@ -27,7 +27,7 @@ const payment = {
 };
 
 describe("parseBill", () => {
-  it("lê o valor do Brasil, o dia e os meses", () => {
+  it("reads a Brazilian amount, the day and the months", () => {
     expect(parseBill(form(bill))).toEqual({
       ok: true,
       data: {
@@ -42,7 +42,7 @@ describe("parseBill", () => {
     });
   });
 
-  it("o tipo de valor e o meio padrão entram; valor desconhecido vira fixo", () => {
+  it("amount kind and default method come through; unknown kind becomes fixed", () => {
     const r = parseBill(
       form(bill, { amountKind: "variable", instrumentId: I }),
     );
@@ -58,7 +58,7 @@ describe("parseBill", () => {
     });
   });
 
-  it("fim vazio some; fim preenchido vai", () => {
+  it("empty end is dropped; filled end is kept", () => {
     const r = parseBill(form(bill, { endMonth: "2027-06" }));
     expect(r.ok && r.data.endMonth).toBe("2027-06");
   });
@@ -83,7 +83,7 @@ describe("parseBill", () => {
 });
 
 describe("parseBillPayment", () => {
-  it("lê valor, data, meio e chave", () => {
+  it("reads amount, date, method and key", () => {
     expect(parseBillPayment(form(payment))).toEqual({
       ok: true,
       data: {
@@ -102,7 +102,7 @@ describe("parseBillPayment", () => {
     ["instrumentId", "x", "bill.method"],
     ["billId", "x", "bill.invalid"],
     ["key", "x", "bill.invalid"],
-  ])("recusa %s = %s", (field, value, code) => {
+  ])("rejects %s = %s", (field, value, code) => {
     const r = parseBillPayment(form(payment, { [field]: value }));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(Object.values(r.fieldErrors)).toContain(code);

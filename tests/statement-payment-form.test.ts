@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseStatementPayment } from "@/lib/forms";
+import { parseStatementPayment } from "@/modules/finance/forms";
 
 const A = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const B = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
@@ -20,7 +20,7 @@ function form(over: Record<string, string> = {}) {
 }
 
 describe("parseStatementPayment", () => {
-  it("lê o valor do Brasil e devolve centavos", () => {
+  it("reads a Brazilian amount and returns cents", () => {
     const r = parseStatementPayment(form({ amount: "1.234,56" }));
     expect(r).toEqual({
       ok: true,
@@ -43,7 +43,7 @@ describe("parseStatementPayment", () => {
     ["statementMonth", "2026-13", "statement.invalid"],
     ["cardAccountId", "", "statement.invalid"],
     ["key", "x", "statement.invalid"],
-  ])("recusa %s = %s", (field, value, code) => {
+  ])("rejects %s = %s", (field, value, code) => {
     const r = parseStatementPayment(form({ [field]: value }));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(Object.values(r.fieldErrors)).toContain(code);

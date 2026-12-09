@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { parseAuthEnv } from "@/lib/auth-config";
+import { parseAuthEnv } from "@/core/auth/config";
 
 const base = {
   BETTER_AUTH_SECRET: "x".repeat(32),
   BETTER_AUTH_URL: "http://localhost:3000/",
 };
 
-describe("login com Google: configuração (G1-01)", () => {
-  it("sem as chaves, o Google fica desligado", () => {
+describe("Google sign-in config", () => {
+  it("without keys, Google is off", () => {
     expect(parseAuthEnv(base).google).toBeUndefined();
     expect(
       parseAuthEnv({ ...base, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" })
         .google,
     ).toBeUndefined();
   });
-  it("com as duas chaves, liga", () => {
+  it("with both keys, it's on", () => {
     expect(
       parseAuthEnv({
         ...base,
@@ -26,7 +26,7 @@ describe("login com Google: configuração (G1-01)", () => {
       clientSecret: "segredo",
     });
   });
-  it("só uma das duas é erro de configuração, não um Google meio ligado", () => {
+  it("only one key is a config error, not a half-on Google", () => {
     expect(() => parseAuthEnv({ ...base, GOOGLE_CLIENT_ID: "id" })).toThrow();
     expect(() =>
       parseAuthEnv({ ...base, GOOGLE_CLIENT_SECRET: "s" }),

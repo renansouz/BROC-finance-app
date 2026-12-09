@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dayLabel, monthName } from "@/lib/day-label";
-import { parseExpense } from "@/lib/forms";
+import { parseExpense } from "@/modules/finance/forms";
 
 const ids = {
   cat: "0193a3a0-0000-7000-8000-000000000001",
@@ -24,7 +24,7 @@ const form = (over: Record<string, string> = {}) => {
 };
 
 describe("parseExpense", () => {
-  it("converte o valor para centavos e tira descrição vazia", () => {
+  it("converts the amount to cents and drops an empty description", () => {
     expect(parseExpense(form())).toEqual({
       ok: true,
       data: {
@@ -39,7 +39,7 @@ describe("parseExpense", () => {
     });
   });
 
-  it("parcelas: sem o campo é à vista; de 1 a 60 vale; o resto é recusado", () => {
+  it("installments: missing means paid in full; 1 to 60 is valid; anything else is rejected", () => {
     const n = (v?: string) => {
       const r = parseExpense(form(v === undefined ? {} : { installments: v }));
       return r.ok ? r.data.installments : r.fieldErrors.installments;
@@ -58,7 +58,7 @@ describe("parseExpense", () => {
     ["R$ 7", 700],
     ["0,05", 5],
     ["1234,56", 123456],
-  ])("valor %s vira %i centavos", (amount, cents) => {
+  ])("amount %s becomes %i cents", (amount, cents) => {
     const r = parseExpense(form({ amount }));
     expect(r.ok && r.data.amountMinor).toBe(cents);
   });
@@ -71,7 +71,7 @@ describe("parseExpense", () => {
     ["sem meio", { instrumentId: "x" }, "instrumentId", "expense.method"],
     [
       "de quem é inventado",
-      { belongsTo: "Nicole" },
+      { belongsTo: "Ana" },
       "belongsTo",
       "expense.invalid",
     ],
@@ -94,22 +94,22 @@ describe("parseExpense", () => {
     expect(r.fieldErrors[field]).toBe(code);
   });
 
-  it("aceita de quem é = id de pessoa e 'me'", () => {
+  it("accepts belongs-to as a person id and 'me'", () => {
     expect(parseExpense(form({ belongsTo: "me" })).ok).toBe(true);
     expect(parseExpense(form({ belongsTo: ids.cat })).ok).toBe(true);
   });
 });
 
-describe("dayLabel e monthName", () => {
+describe("dayLabel and monthName", () => {
   const words = { today: "Hoje", yesterday: "Ontem" };
-  it("hoje, ontem (inclusive virando o mês) e outro dia", () => {
+  it("today, yesterday (across a month change too) and other days", () => {
     expect(dayLabel("2026-12-04", "2026-12-04", "pt-BR", words)).toBe("Hoje");
     expect(dayLabel("2026-11-30", "2026-12-01", "pt-BR", words)).toBe("Ontem");
     expect(dayLabel("2026-12-01", "2026-12-04", "pt-BR", words)).toMatch(
       /1.*dez/,
     );
   });
-  it("nome do mês", () => {
+  it("month name", () => {
     expect(monthName("2026-12", "pt-BR")).toBe("dezembro");
   });
 });

@@ -1,18 +1,18 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
+import type { FormState } from "@/core/action-kit";
+import type { Messages } from "@/core/i18n";
+import { useScrollToError } from "@/lib/use-scroll-to-error";
 import {
   createBillAction,
   deleteBillAction,
-  type FormState,
   updateBillAction,
-} from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { ChipGroup } from "@/components/ui/chip-group";
-import { Field } from "@/components/ui/field";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
-import { useScrollToError } from "@/lib/use-scroll-to-error";
+} from "@/modules/finance/actions";
+import { Button } from "@/ui/button";
+import { ChipGroup } from "@/ui/chip-group";
+import { Field } from "@/ui/field";
+import { FormMessage } from "@/ui/form-message";
 
 type Option = { value: string; label: string };
 export type BillInitial = {
@@ -28,7 +28,7 @@ export type BillInitial = {
   endMonth: string;
 };
 type Props = {
-  thisMonth: string; // AAAA-MM
+  thisMonth: string; // YYYY-MM
   categories: Option[];
   belongsTo: Option[] | null;
   methods: Option[];
@@ -38,7 +38,6 @@ type Props = {
   initial?: BillInitial;
 };
 
-// Cadastrar ou editar uma conta fixa mensal.
 export function BillForm({
   thisMonth,
   categories,
@@ -61,7 +60,6 @@ export function BillForm({
     v.belongsTo ?? (belongsTo ? "shared" : "me"),
   );
   const [kind, setKind] = useState(v.amountKind ?? "fixed");
-  // O meio padrão da conta pode ser de outra pessoa da casa: aí sugere um meu.
   const [method, setMethod] = useState(
     methods.some((x) => x.value === v.instrumentId)
       ? (v.instrumentId as string)

@@ -7,8 +7,8 @@ import {
   transactions,
   transfers,
   workspaces,
-} from "@/db/schema";
-import { withWorkspace } from "@/db/with-workspace";
+} from "@/core/db/schema";
+import { withWorkspace } from "@/core/db/with-workspace";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -164,7 +164,7 @@ function intruderRow(h: House) {
   };
 }
 
-describe("isolamento entre casas (RLS)", () => {
+describe("household isolation (RLS)", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
     houseA = await seedHouse("Casa A");
@@ -175,7 +175,7 @@ describe("isolamento entre casas (RLS)", () => {
     await ctx?.pool.end();
   });
 
-  it("sem casa definida o app não enxerga nada (falha fechada)", async () => {
+  it("without a household set the app sees nothing (fails closed)", async () => {
     const count = await ctx.db.transaction(async (tx) => {
       await tx.execute(sql`set local role broc_app`);
       const result = await tx.execute(
@@ -186,7 +186,7 @@ describe("isolamento entre casas (RLS)", () => {
     expect(count).toBe(0);
   });
 
-  it("cada casa vê só as próprias linhas em todas as tabelas", async () => {
+  it("each household sees only its own rows in every table", async () => {
     const tables = [
       "workspaces",
       "members",
@@ -225,7 +225,7 @@ describe("isolamento entre casas (RLS)", () => {
     }
   });
 
-  it("não consegue gravar na casa dos outros", async () => {
+  it("can't write to another household", async () => {
     const code = await failCode(
       withWorkspace(ctx.db, houseA.ws, async (tx) => {
         await tx.insert(transactions).values(intruderRow(houseB));
@@ -234,7 +234,7 @@ describe("isolamento entre casas (RLS)", () => {
     expect(code).toBe(FORBIDDEN);
   });
 
-  it("não consegue alterar linhas dos outros", async () => {
+  it("can't update another household's rows", async () => {
     const updated = await withWorkspace(ctx.db, houseA.ws, async (tx) => {
       const result = await tx.execute(
         sql`update transactions set description = 'invasao' where workspace_id = ${houseB.ws} returning id`,
@@ -249,7 +249,7 @@ describe("isolamento entre casas (RLS)", () => {
     expect(row?.description).toBeNull();
   });
 
-  it("o app não apaga linhas (exclusão é lógica, FR-28)", async () => {
+  it("the app doesn't delete rows (soft delete only, FR-28)", async () => {
     const code = await failCode(
       withWorkspace(ctx.db, houseA.ws, async (tx) => {
         await tx.execute(
@@ -260,7 +260,7 @@ describe("isolamento entre casas (RLS)", () => {
     expect(code).toBe(FORBIDDEN);
   });
 
-  it("referência cruzada continua barrada pela chave estrangeira composta", async () => {
+  it("cross references are still blocked by the composite foreign key", async () => {
     const code = await failCode(
       withWorkspace(ctx.db, houseA.ws, async (tx) => {
         await tx.insert(transactions).values({
@@ -272,7 +272,7 @@ describe("isolamento entre casas (RLS)", () => {
     expect(code).toBe(FK);
   });
 
-  it("toda tabela do schema tem RLS ligado, forçado e com política", async () => {
+  it("every table in the schema has RLS on, forced and with a policy", async () => {
     const result = await ctx.db.execute(sql`
       select c.relname::text as name,
              c.relrowsecurity as rls,
@@ -296,7 +296,7 @@ describe("isolamento entre casas (RLS)", () => {
     }
   });
 
-  it("saldos somam os lançamentos, separam o VR e ignoram o excluído (FR-19, FR-30)", async () => {
+  it("balances sum the entries, split VR and ignore deleted ones (FR-19, FR-30)", async () => {
     const rows = await withWorkspace(ctx.db, houseA.ws, async (tx) => {
       const result = await tx.execute(
         sql`select account_id::text as id, balance_minor::text as balance, type::text as type, restricted from account_balances`,
@@ -318,7 +318,7 @@ describe("isolamento entre casas (RLS)", () => {
     expect(vr).toBe(65000);
   });
 
-  it("a transferência vira duas entradas que somam zero (FR-16)", async () => {
+  it("a transfer becomes two entries that sum to zero (FR-16)", async () => {
     const rows = await withWorkspace(ctx.db, houseA.ws, async (tx) => {
       const result = await tx.execute(
         sql`select kind::text as kind, signed_minor::text as v from ledger_entries where source = 'transfer'`,
@@ -332,7 +332,7 @@ describe("isolamento entre casas (RLS)", () => {
     expect(rows.reduce((sum, r) => sum + Number(r.v), 0)).toBe(0);
   });
 
-  it("o razão e os saldos mostram só a casa de quem consulta", async () => {
+  it("the ledger and balances only show the caller's household", async () => {
     for (const house of [houseA, houseB]) {
       const result = await withWorkspace(ctx.db, house.ws, async (tx) => {
         const ledger = await tx.execute(

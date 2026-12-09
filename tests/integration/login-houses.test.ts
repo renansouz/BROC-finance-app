@@ -1,9 +1,14 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { authUsers, financialAccounts, members, workspaces } from "@/db/schema";
-import { withUser } from "@/db/with-user";
-import { withWorkspace } from "@/db/with-workspace";
-import { listMyHouses } from "@/domain/households/service";
+import {
+  authUsers,
+  financialAccounts,
+  members,
+  workspaces,
+} from "@/core/db/schema";
+import { withUser } from "@/core/db/with-user";
+import { withWorkspace } from "@/core/db/with-workspace";
+import { listMyHouses } from "@/core/households/service";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
@@ -12,22 +17,22 @@ let ctx: Ctx;
 
 const FORBIDDEN = "42501";
 
-const renan = newId();
-const nicole = newId();
+const leo = newId();
+const ana = newId();
 const stranger = newId();
 const houseA = newId();
 const houseB = newId();
 const houseGone = newId();
-const renanInA = newId();
-const renanInB = newId();
+const leoInA = newId();
+const leoInB = newId();
 
-describe("casas da pessoa no login (F2-10)", () => {
+describe("the person's households at sign-in", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
     const db = ctx.db;
     await db.insert(authUsers).values([
-      { id: renan, name: "Renan", email: "renan@example.com" },
-      { id: nicole, name: "Nicole", email: "nicole@example.com" },
+      { id: leo, name: "Leo", email: "leo@example.com" },
+      { id: ana, name: "Ana", email: "ana@example.com" },
       { id: stranger, name: "Estranho", email: "estranho@example.com" },
     ]);
     await db.insert(workspaces).values([
@@ -37,39 +42,39 @@ describe("casas da pessoa no login (F2-10)", () => {
     ]);
     await db.insert(members).values([
       {
-        id: renanInA,
+        id: leoInA,
         workspaceId: houseA,
-        userId: renan,
+        userId: leo,
         role: "owner",
-        displayName: "Renan",
+        displayName: "Leo",
       },
       {
-        id: renanInB,
+        id: leoInB,
         workspaceId: houseB,
-        userId: renan,
+        userId: leo,
         role: "member",
-        displayName: "Renan",
+        displayName: "Leo",
       },
       {
         id: newId(),
         workspaceId: houseGone,
-        userId: renan,
+        userId: leo,
         role: "owner",
-        displayName: "Renan",
+        displayName: "Leo",
       },
       {
         id: newId(),
         workspaceId: houseA,
-        userId: nicole,
+        userId: ana,
         role: "member",
-        displayName: "Nicole",
+        displayName: "Ana",
       },
       {
         id: newId(),
         workspaceId: houseB,
-        userId: nicole,
+        userId: ana,
         role: "member",
-        displayName: "Nicole",
+        displayName: "Ana",
         deletedAt: new Date(),
       },
     ]);
@@ -85,65 +90,65 @@ describe("casas da pessoa no login (F2-10)", () => {
     await ctx.pool.end();
   });
 
-  it("devolve as casas ativas da pessoa, com o papel dela em cada uma", async () => {
-    const houses = await withUser(ctx.db, renan, (tx) => listMyHouses(tx));
+  it("returns the person's active households with their role in each", async () => {
+    const houses = await withUser(ctx.db, leo, (tx) => listMyHouses(tx));
     expect(houses.map((h) => [h.name, h.role, h.memberId])).toEqual([
-      ["Casa A", "owner", renanInA],
-      ["Casa B", "member", renanInB],
+      ["Casa A", "owner", leoInA],
+      ["Casa B", "member", leoInB],
     ]);
   });
 
-  it("vínculo apagado não aparece", async () => {
-    const houses = await withUser(ctx.db, nicole, (tx) => listMyHouses(tx));
+  it("a deleted membership doesn't show", async () => {
+    const houses = await withUser(ctx.db, ana, (tx) => listMyHouses(tx));
     expect(houses.map((h) => h.name)).toEqual(["Casa A"]);
   });
 
-  it("quem não tem casa recebe lista vazia", async () => {
+  it("someone without a household gets an empty list", async () => {
     const houses = await withUser(ctx.db, stranger, (tx) => listMyHouses(tx));
     expect(houses).toEqual([]);
   });
 
-  it("sem usuário definido, nada aparece", async () => {
+  it("without a user set, nothing shows", async () => {
     const houses = await withWorkspace(ctx.db, newId(), (tx) =>
       listMyHouses(tx),
     );
     expect(houses).toEqual([]);
   });
 
-  it("a pessoa só vê as próprias linhas de membro, nunca as dos outros", async () => {
-    const res = await withUser(ctx.db, renan, (tx) =>
+  it("the person only sees their own member rows, never others'", async () => {
+    const res = await withUser(ctx.db, leo, (tx) =>
       tx.execute(
-        sql`select count(*)::int as n from members where user_id <> ${renan}::uuid`,
+        sql`select count(*)::int as n from members where user_id <> ${leo}::uuid`,
       ),
     );
     expect(res.rows[0]).toMatchObject({ n: 0 });
   });
 
-  it("a chave do login não abre dados da casa", async () => {
-    const res = await withUser(ctx.db, renan, (tx) =>
+  it("the sign-in key doesn't open household data", async () => {
+    const res = await withUser(ctx.db, leo, (tx) =>
       tx.execute(sql`select count(*)::int as n from financial_accounts`),
     );
     expect(res.rows[0]).toMatchObject({ n: 0 });
   });
 
-  it("a chave do login não escreve em members", async () => {
+  it("the sign-in key doesn't write to members", async () => {
     await expect(
-      withUser(ctx.db, renan, (tx) =>
+      withUser(ctx.db, leo, (tx) =>
         tx.execute(
-          sql`insert into members (id, workspace_id, user_id, role, display_name) values (${newId()}::uuid, ${houseA}::uuid, ${renan}::uuid, 'owner', 'Invasor')`,
+          sql`insert into members (id, workspace_id, user_id, role, display_name) values (${newId()}::uuid, ${houseA}::uuid, ${leo}::uuid, 'owner', 'Invasor')`,
         ),
       ),
     ).rejects.toMatchObject({ cause: { code: FORBIDDEN } });
   });
 
-  it("a chave do login não altera a casa", async () => {
-    const res = await withUser(ctx.db, renan, (tx) =>
+  it("the sign-in key doesn't change the household", async () => {
+    const res = await withUser(ctx.db, leo, (tx) =>
       tx.execute(sql`update workspaces set name = 'Trocada' returning id`),
     );
     expect(res.rows).toHaveLength(0);
   });
 
-  it("o id do usuário precisa ser UUID", async () => {
+  it("the user id must be a UUID", async () => {
     await expect(withUser(ctx.db, "abc", async () => 1)).rejects.toThrow(
       RangeError,
     );

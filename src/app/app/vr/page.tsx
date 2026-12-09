@@ -1,18 +1,23 @@
 import { redirect } from "next/navigation";
-import { undoBenefitCreditAction } from "@/app/actions";
-import { Notice } from "@/components/notice";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
+import {
+  benefitsOf,
+  currentStep,
+  requireUser,
+  todayIn,
+} from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
 import { formatMoney } from "@/lib/money";
-import { stepPath } from "@/lib/onboarding";
-import { benefitsOf, currentStep, requireUser, todayIn } from "@/lib/session";
+import { undoBenefitCreditAction } from "@/modules/finance/actions";
+import { Notice } from "@/ui/notice";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 import { CreditForm } from "./form";
 
 export const generateMetadata = () => pageMeta((m) => m.vr.metaTitle);
 
-export default function VrPage({ searchParams }: PageProps<"/app/vr">) {
+export default function BenefitPage({ searchParams }: PageProps<"/app/vr">) {
   return (
     <PageShell backHref="/app" back={(m) => m.vr.back}>
       <Content searchParams={searchParams} />
@@ -29,10 +34,9 @@ async function Content({
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
   const { benefits, credits } = await benefitsOf(house);
-  // Quem não tem VR não tem tela de VR.
   if (benefits.length === 0) redirect("/app");
-  const { recarga, desfeita } = await searchParams;
-  const notice = recarga ? m.vr.done : desfeita ? m.vr.undone : null;
+  const { topup, undone } = await searchParams;
+  const notice = topup ? m.vr.done : undone ? m.vr.undone : null;
   const money = (v: number) =>
     formatMoney(v, { currency: house.currency, locale: house.locale });
   const dateLabel = (d: string) =>
@@ -44,9 +48,7 @@ async function Content({
   return (
     <>
       <PageTitle title={m.vr.title} lead={m.vr.lead} />
-      {notice ? (
-        <Notice params={["recarga", "desfeita"]}>{notice}</Notice>
-      ) : null}
+      {notice ? <Notice params={["topup", "undone"]}>{notice}</Notice> : null}
       <ul className="flex flex-col gap-3">
         {benefits.map((b) => (
           <li

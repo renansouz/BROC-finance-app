@@ -1,16 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import { listMonth } from "@/domain/expenses/service";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listPeople,
-} from "@/domain/households/service";
-import { importSheet, listImports, undoImport } from "@/domain/imports/service";
-import { SHEET_HEADER } from "@/domain/imports/sheet";
-import { createPaymentMethods } from "@/domain/payments/service";
-import { messagesFor } from "@/i18n";
+} from "@/core/households/service";
+import { messagesFor } from "@/core/i18n";
 import { newId } from "@/lib/ids";
+import { listMonth } from "@/modules/finance/expenses/service";
+import {
+  importSheet,
+  listImports,
+  undoImport,
+} from "@/modules/finance/imports/service";
+import { SHEET_HEADER } from "@/modules/finance/imports/sheet";
+import { createPaymentMethods } from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -29,38 +33,38 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família Teste",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
   const people = await read((tx) => listPeople(tx));
-  const renan = people.find((p) => p.displayName === "Renan");
-  const nicole = people.find((p) => p.displayName === "Nicole");
-  if (!renan || !nicole) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan.memberId, {
+  const leo = people.find((p) => p.displayName === "Leo");
+  const ana = people.find((p) => p.displayName === "Ana");
+  if (!leo || !ana) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo.memberId, {
     items: [
-      { name: "Pix Renan", kind: "pix", payer: "shared" },
-      { name: "VR Renan", kind: "benefit", payer: "me" },
+      { name: "Pix Leo", kind: "pix", payer: "shared" },
+      { name: "VR Leo", kind: "benefit", payer: "me" },
     ],
   });
-  await createPaymentMethods(ctx.db, workspaceId, nicole.memberId, {
-    items: [{ name: "Pix Nicole", kind: "pix", payer: "me" }],
+  await createPaymentMethods(ctx.db, workspaceId, ana.memberId, {
+    items: [{ name: "Pix Ana", kind: "pix", payer: "me" }],
   });
-  const actor = { workspaceId, memberId: renan.memberId };
-  const nicoleActor = { workspaceId, memberId: nicole.memberId };
+  const actor = { workspaceId, memberId: leo.memberId };
+  const anaActor = { workspaceId, memberId: ana.memberId };
   const run = (text: string, who = actor) =>
     importSheet(ctx.db, who, { text, family: true, categoryLabels: labels });
   const month = (m: string) => read((tx) => listMonth(tx, m));
   const batches = (who = actor) => read((tx) => listImports(tx, who.memberId));
-  return { workspaceId, actor, nicoleActor, run, month, batches };
+  return { workspaceId, actor, anaActor, run, month, batches };
 }
 
 const GOOD = `${H}
-05/12/2026;Alimentação;Nós;Mercado;120,50;Pix Renan
-06/12/2026;Lazer;Nicole;Cinema;45,00;Pix Renan
-07/11/2026;Moradia;Renan;Aluguel;1.500,00;Pix Renan`;
+05/12/2026;Alimentação;Nós;Mercado;120,50;Pix Leo
+06/12/2026;Lazer;Ana;Cinema;45,00;Pix Leo
+07/11/2026;Moradia;Leo;Aluguel;1.500,00;Pix Leo`;
 
 const codeOf = (p: Promise<unknown>) =>
   p.then(
@@ -68,8 +72,8 @@ const codeOf = (p: Promise<unknown>) =>
     (e) => (e as { code?: string }).code ?? String(e),
   );
 
-describe("importar planilha no padrão do BROC (E10)", () => {
-  it("grava todas as linhas, cada uma no mês certo, e registra o lote", async () => {
+describe("import a sheet in the BROC format", () => {
+  it("saves every row, each in the right month, and records the batch", async () => {
     const f = await family();
     const r = await f.run(GOOD);
     expect(r).toMatchObject({ ok: true, imported: 3, totalMinor: 166_550 });
@@ -79,9 +83,9 @@ describe("importar planilha no padrão do BROC (E10)", () => {
     expect(b).toMatchObject({ rowCount: 3, totalMinor: 166_550 });
   });
 
-  it("tudo ou nada: uma linha errada derruba o arquivo inteiro e não grava nada", async () => {
+  it("all or nothing: one bad row fails the whole file and nothing is saved", async () => {
     const f = await family();
-    const bad = `${GOOD}\n08/12/2026;Inventada;Nós;X;10,00;Pix Renan`;
+    const bad = `${GOOD}\n08/12/2026;Inventada;Nós;X;10,00;Pix Leo`;
     const r = await f.run(bad);
     expect(r).toMatchObject({
       ok: false,
@@ -92,10 +96,10 @@ describe("importar planilha no padrão do BROC (E10)", () => {
     expect(await f.batches()).toEqual([]);
   });
 
-  it("fora do padrão: recusa com o motivo e não grava", async () => {
+  it("off format: rejects with a reason and saves nothing", async () => {
     const f = await family();
     const swapped =
-      "Categoria;Data;Pessoa;Descrição;Valor;Meio\nLazer;05/12/2026;Nós;x;1,00;Pix Renan";
+      "Categoria;Data;Pessoa;Descrição;Valor;Meio\nLazer;05/12/2026;Nós;x;1,00;Pix Leo";
     expect(await f.run(swapped)).toEqual({
       ok: false,
       reason: "sheet",
@@ -109,28 +113,28 @@ describe("importar planilha no padrão do BROC (E10)", () => {
     expect((await f.month("2026-12")).totalMinor).toBe(0);
   });
 
-  it("só aceita os meios de pagamento de quem importa", async () => {
+  it("only accepts the importer's payment methods", async () => {
     const f = await family();
-    const r = await f.run(`${H}\n05/12/2026;Lazer;Nós;Cinema;45,00;Pix Nicole`);
+    const r = await f.run(`${H}\n05/12/2026;Lazer;Nós;Cinema;45,00;Pix Ana`);
     expect(r).toMatchObject({
       ok: false,
       reason: "rows",
       errors: [{ line: 2, field: "method" }],
     });
     const ok = await f.run(
-      `${H}\n05/12/2026;Lazer;Nós;Cinema;45,00;Pix Nicole`,
-      f.nicoleActor,
+      `${H}\n05/12/2026;Lazer;Nós;Cinema;45,00;Pix Ana`,
+      f.anaActor,
     );
     expect(ok).toMatchObject({ ok: true, imported: 1 });
   });
 
-  it("o VR aceita qualquer categoria na importação (S-93)", async () => {
+  it("VR accepts any category on import", async () => {
     const f = await family();
-    const r = await f.run(`${H}\n05/12/2026;Lazer;Nós;Cinema;45,00;VR Renan`);
+    const r = await f.run(`${H}\n05/12/2026;Lazer;Nós;Cinema;45,00;VR Leo`);
     expect(r).toMatchObject({ ok: true, imported: 1 });
   });
 
-  it("o mesmo arquivo não entra duas vezes, mesmo com outra quebra de linha", async () => {
+  it("the same file doesn't get in twice, even with other line endings", async () => {
     const f = await family();
     expect(await f.run(GOOD)).toMatchObject({ ok: true });
     expect(await f.run(GOOD.replaceAll("\n", "\r\n"))).toEqual({
@@ -140,7 +144,7 @@ describe("importar planilha no padrão do BROC (E10)", () => {
     expect((await f.month("2026-12")).totalMinor).toBe(16_550);
   });
 
-  it("desfazer apaga o lote inteiro e libera subir o arquivo de novo", async () => {
+  it("undo removes the whole batch and allows uploading the file again", async () => {
     const f = await family();
     const first = await f.run(GOOD);
     if (!first.ok) throw new Error("importar");
@@ -151,12 +155,12 @@ describe("importar planilha no padrão do BROC (E10)", () => {
     expect(await f.run(GOOD)).toMatchObject({ ok: true, imported: 3 });
   });
 
-  it("só quem importou desfaz, e só dentro da própria casa", async () => {
+  it("only the importer can undo, and only inside their household", async () => {
     const f = await family();
     const g = await family();
     const r = await f.run(GOOD);
     if (!r.ok) throw new Error("importar");
-    expect(await codeOf(undoImport(ctx.db, f.nicoleActor, r.batchId))).toBe(
+    expect(await codeOf(undoImport(ctx.db, f.anaActor, r.batchId))).toBe(
       "batch_not_found",
     );
     expect(await codeOf(undoImport(ctx.db, g.actor, r.batchId))).toBe(
@@ -168,7 +172,7 @@ describe("importar planilha no padrão do BROC (E10)", () => {
     expect((await f.month("2026-12")).totalMinor).toBe(16_550);
   });
 
-  it("desfazer duas vezes dá erro na segunda", async () => {
+  it("undoing twice fails the second time", async () => {
     const f = await family();
     const r = await f.run(GOOD);
     if (!r.ok) throw new Error("importar");

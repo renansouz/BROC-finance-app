@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { type Db, withWorkspace } from "@/db/with-workspace";
+import { type Db, withWorkspace } from "@/core/db/with-workspace";
 
 const fakeDb = {} as unknown as Db;
 
 describe("withWorkspace", () => {
-  it("recusa id que não é UUID antes de tocar no banco", async () => {
+  it("rejects a non-UUID id before touching the DB", async () => {
     await expect(
       withWorkspace(fakeDb, "nao-e-uuid", async () => 1),
     ).rejects.toThrow(RangeError);
   });
 
-  it("recusa texto com tentativa de injeção", async () => {
+  it("rejects text with an injection attempt", async () => {
     await expect(
       withWorkspace(
         fakeDb,

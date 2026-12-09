@@ -1,18 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import { listStatements } from "@/domain/credit/statements";
-import { deleteExpense, recordExpense } from "@/domain/expenses/service";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
-} from "@/domain/households/service";
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
+import { listStatements } from "@/modules/finance/credit/statements";
+import {
+  deleteExpense,
+  recordExpense,
+} from "@/modules/finance/expenses/service";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -28,15 +31,15 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família Teste",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
-  const [renan] = await read((tx) => listPeople(tx));
-  if (!renan) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan.memberId, {
+  const [leo] = await read((tx) => listPeople(tx));
+  if (!leo) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo.memberId, {
     items: [
       { name: "Pix", kind: "pix", payer: "shared" },
       {
@@ -58,7 +61,7 @@ async function family() {
   });
   const methods = await read((tx) => listPaymentMethods(tx));
   const cats = await read((tx) => listCategories(tx));
-  const actor = { workspaceId, memberId: renan.memberId };
+  const actor = { workspaceId, memberId: leo.memberId };
   const buy = (card: string, extra: Record<string, unknown> = {}) =>
     recordExpense(ctx.db, actor, {
       amountMinor: 10_000,
@@ -74,8 +77,8 @@ async function family() {
   return { workspaceId, actor, buy, statements };
 }
 
-describe("faturas do cartão no banco", () => {
-  it("à vista e parcelada, em cartões diferentes, cada uma na sua fatura", async () => {
+describe("card statements in the DB", () => {
+  it("paid in full and installments, on different cards, each on its own statement", async () => {
     const f = await family();
     await f.buy("Crédito A", { amountMinor: 5_000, description: "Mercado" });
     await f.buy("Crédito A", {
@@ -98,7 +101,7 @@ describe("faturas do cartão no banco", () => {
     ]);
   });
 
-  it("a compra parcelada não conta o total na fatura, só as parcelas", async () => {
+  it("an installment purchase doesn't add its total to the statement, only installments", async () => {
     const f = await family();
     await f.buy("Crédito A", { amountMinor: 120_000, installments: 6 });
     const list = await f.statements();
@@ -107,14 +110,14 @@ describe("faturas do cartão no banco", () => {
     expect(list.every((s) => s.totalMinor === 20_000)).toBe(true);
   });
 
-  it("só mostra faturas que vencem a partir da data pedida", async () => {
+  it("only shows statements due from the requested date", async () => {
     const f = await family();
     await f.buy("Crédito A", { amountMinor: 30_000, installments: 3 });
     const list = await f.statements("2027-01-01");
     expect(list.map((s) => s.dueDate)).toEqual(["2027-01-20", "2027-02-20"]);
   });
 
-  it("compra excluída some da fatura", async () => {
+  it("a deleted purchase leaves the statement", async () => {
     const f = await family();
     const keep = await f.buy("Crédito A", { amountMinor: 1_000 });
     const gone = await f.buy("Crédito A", {
@@ -128,14 +131,14 @@ describe("faturas do cartão no banco", () => {
     expect(keep.created).toBe(true);
   });
 
-  it("Pix e cartão sem fechamento e vencimento ficam de fora", async () => {
+  it("Pix and cards without closing and due days are left out", async () => {
     const f = await family();
     await f.buy("Pix");
     await f.buy("Crédito sem dias");
     expect(await f.statements()).toEqual([]);
   });
 
-  it("outra casa não vê as faturas", async () => {
+  it("another household can't see the statements", async () => {
     const a = await family();
     const b = await family();
     await a.buy("Crédito A");
@@ -143,7 +146,7 @@ describe("faturas do cartão no banco", () => {
     expect(await a.statements()).toHaveLength(1);
   });
 
-  it("as compras da fatura trazem descrição, valor, data e parcela", async () => {
+  it("statement purchases come with description, amount, date and installment", async () => {
     const f = await family();
     await f.buy("Crédito A", {
       amountMinor: 30_000,

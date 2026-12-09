@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { brand } from "@/design/tokens";
 import { contrastRatio } from "@/lib/contrast";
+import { brand } from "@/ui/tokens";
 
-// Cores fixas da marca, amostradas do mascote (2026-12-03). Não mudam com o tema.
 const css = readFileSync("src/app/globals.css", "utf8").toLowerCase();
 
-describe("cores da marca", () => {
-  it("são as amostradas do mascote", () => {
+describe("brand colors", () => {
+  it("match the colors sampled from the mascot", () => {
     expect(brand).toEqual({
       forest: "#072718",
       leafDeep: "#0a7a3a",
@@ -17,7 +16,7 @@ describe("cores da marca", () => {
     });
   });
 
-  it("globals.css declara todas", () => {
+  it("globals.css declares them all", () => {
     const missing = Object.entries(brand).filter(([key, value]) => {
       const name = `--brand-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
       return !css.includes(`${name}: ${value};`);
@@ -25,11 +24,11 @@ describe("cores da marca", () => {
     expect(missing).toEqual([]);
   });
 
-  it("lima sobre floresta serve para texto (4,5 ou mais)", () => {
+  it("lime on forest works for text (4.5 or more)", () => {
     expect(contrastRatio(brand.lime, brand.forest)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("verde da coroa com branco NÃO serve para texto (só preenchimento)", () => {
+  it("crown green with white does NOT work for text (fill only)", () => {
     expect(contrastRatio("#ffffff", brand.leaf)).toBeLessThan(4.5);
   });
 });

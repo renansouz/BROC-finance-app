@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { PrivacyPolicy } from "@/components/privacy-policy";
-import { messagesFor } from "@/i18n";
+import { messagesFor } from "@/core/i18n";
+import { PrivacyPolicy } from "@/marketing/privacy-policy";
 
 const t = messagesFor("en").privacy;
 

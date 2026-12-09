@@ -1,22 +1,25 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import { deleteExpense, recordExpense } from "@/domain/expenses/service";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
-} from "@/domain/households/service";
-import { importSheet } from "@/domain/imports/service";
-import { SHEET_HEADER } from "@/domain/imports/sheet";
+} from "@/core/households/service";
+import { messagesFor } from "@/core/i18n";
+import { newId } from "@/lib/ids";
+import {
+  deleteExpense,
+  recordExpense,
+} from "@/modules/finance/expenses/service";
+import { importSheet } from "@/modules/finance/imports/service";
+import { SHEET_HEADER } from "@/modules/finance/imports/sheet";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { recordingDays } from "@/domain/streak/service";
-import { messagesFor } from "@/i18n";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
+import { recordingDays } from "@/modules/finance/streak/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -34,19 +37,19 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Casa",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
   const people = await read((tx) => listPeople(tx));
-  const renan = people.find((p) => p.displayName === "Renan");
-  const nicole = people.find((p) => p.displayName === "Nicole");
-  if (!renan || !nicole) throw new Error("pessoas");
+  const leo = people.find((p) => p.displayName === "Leo");
+  const ana = people.find((p) => p.displayName === "Ana");
+  if (!leo || !ana) throw new Error("pessoas");
   for (const [who, name] of [
-    [renan, "Pix Renan"],
-    [nicole, "Pix Nicole"],
+    [leo, "Pix Leo"],
+    [ana, "Pix Ana"],
   ] as const) {
     await createPaymentMethods(ctx.db, workspaceId, who.memberId, {
       items: [{ name, kind: "pix", payer: "me" }],
@@ -58,8 +61,8 @@ async function family() {
   )?.id;
   const method = (n: string) =>
     methods.find((m) => m.name === n)?.instrumentId ?? "";
-  const actor = { workspaceId, memberId: renan.memberId };
-  const nicoleActor = { workspaceId, memberId: nicole.memberId };
+  const actor = { workspaceId, memberId: leo.memberId };
+  const anaActor = { workspaceId, memberId: ana.memberId };
   const spend = (who: typeof actor, pix: string) =>
     recordExpense(ctx.db, who, {
       amountMinor: 1000,
@@ -71,24 +74,24 @@ async function family() {
     });
   const days = (who: typeof actor) =>
     read((tx) => recordingDays(tx, who.memberId, SP));
-  // Troca o instante em que o gasto foi anotado, para simular outros dias.
+  // Moves the recorded-at instant to fake other days.
   const stamp = (id: string, iso: string) =>
     ctx.db.execute(
       sql`update transactions set created_at = ${iso}::timestamptz where id = ${id}`,
     );
-  return { workspaceId, actor, nicoleActor, spend, days, stamp, read };
+  return { workspaceId, actor, anaActor, spend, days, stamp, read };
 }
 
-describe("dias em que a pessoa anotou (F5-13)", () => {
-  it("sem gasto anotado, não há dias", async () => {
+describe("days the person logged", () => {
+  it("no logged expense, no days", async () => {
     const f = await family();
     expect(await f.days(f.actor)).toEqual([]);
   });
 
-  it("conta o dia no fuso da casa, não o de UTC", async () => {
+  it("counts the day in the household's time zone, not UTC", async () => {
     const f = await family();
-    const a = await f.spend(f.actor, "Pix Renan");
-    const b = await f.spend(f.actor, "Pix Renan");
+    const a = await f.spend(f.actor, "Pix Leo");
+    const b = await f.spend(f.actor, "Pix Leo");
     await f.stamp(a.id, "2026-12-05T01:30:00Z"); // 22h30 de 04/12 em São Paulo
     await f.stamp(b.id, "2026-12-05T03:30:00Z"); // 00h30 de 05/12 em São Paulo
     expect((await f.days(f.actor)).sort()).toEqual([
@@ -97,30 +100,30 @@ describe("dias em que a pessoa anotou (F5-13)", () => {
     ]);
   });
 
-  it("vários gastos no mesmo dia contam um dia só", async () => {
+  it("several expenses on the same day count once", async () => {
     const f = await family();
-    await f.spend(f.actor, "Pix Renan");
-    await f.spend(f.actor, "Pix Renan");
+    await f.spend(f.actor, "Pix Leo");
+    await f.spend(f.actor, "Pix Leo");
     expect(await f.days(f.actor)).toHaveLength(1);
   });
 
-  it("cada pessoa tem a sua sequência: o gasto da Nicole não conta para o Renan", async () => {
+  it("each person has their own streak: one person's expense doesn't count for another", async () => {
     const f = await family();
-    await f.spend(f.nicoleActor, "Pix Nicole");
+    await f.spend(f.anaActor, "Pix Ana");
     expect(await f.days(f.actor)).toEqual([]);
-    expect(await f.days(f.nicoleActor)).toHaveLength(1);
+    expect(await f.days(f.anaActor)).toHaveLength(1);
   });
 
-  it("gasto excluído não conta", async () => {
+  it("a deleted expense doesn't count", async () => {
     const f = await family();
-    const a = await f.spend(f.actor, "Pix Renan");
+    const a = await f.spend(f.actor, "Pix Leo");
     await deleteExpense(ctx.db, f.actor, a.id);
     expect(await f.days(f.actor)).toEqual([]);
   });
 
-  it("gasto vindo de planilha importada não conta (senão um arquivo faria sequência)", async () => {
+  it("an imported expense doesn't count (otherwise a file would make a streak)", async () => {
     const f = await family();
-    const text = `${SHEET_HEADER.join(";")}\n05/12/2026;Alimentação;Nós;Mercado;45,00;Pix Renan`;
+    const text = `${SHEET_HEADER.join(";")}\n05/12/2026;Alimentação;Nós;Mercado;45,00;Pix Leo`;
     const r = await importSheet(ctx.db, f.actor, {
       text,
       family: true,
@@ -130,9 +133,9 @@ describe("dias em que a pessoa anotou (F5-13)", () => {
     expect(await f.days(f.actor)).toEqual([]);
   });
 
-  it("ignora o que foi anotado há mais de um ano", async () => {
+  it("ignores what was logged more than a year ago", async () => {
     const f = await family();
-    const a = await f.spend(f.actor, "Pix Renan");
+    const a = await f.spend(f.actor, "Pix Leo");
     await f.stamp(a.id, "2020-01-01T12:00:00Z");
     expect(await f.days(f.actor)).toEqual([]);
   });

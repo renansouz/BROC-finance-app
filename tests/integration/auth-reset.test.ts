@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAuth } from "@/lib/auth";
+import { createAuth } from "@/core/auth/auth";
 import { resetTestDatabase } from "./helpers/test-db";
 
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -9,7 +9,7 @@ const sent: { email: string; url: string }[] = [];
 const OLD = "senha-antiga-bem-longa";
 const NEW = "senha-nova-bem-longa-1";
 
-describe("recuperar a senha por e-mail", () => {
+describe("password recovery by email", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
     auth = createAuth(ctx.db, {
@@ -28,7 +28,7 @@ describe("recuperar a senha por e-mail", () => {
     await ctx.pool.end();
   });
 
-  it("pede o link, redefine com o token e a senha antiga deixa de valer", async () => {
+  it("requests the link, resets with the token and the old password stops working", async () => {
     await auth.api.requestPasswordReset({
       body: {
         email: "reset@example.com",
@@ -52,7 +52,7 @@ describe("recuperar a senha por e-mail", () => {
     expect(ok.user.email).toBe("reset@example.com");
   });
 
-  it("o mesmo token não vale duas vezes", async () => {
+  it("the same token doesn't work twice", async () => {
     const token = new URL(sent[0]?.url as string).pathname.split("/").pop();
     await expect(
       auth.api.resetPassword({
@@ -64,7 +64,7 @@ describe("recuperar a senha por e-mail", () => {
     ).rejects.toBeDefined();
   });
 
-  it("e-mail que não existe não revela nada e não envia", async () => {
+  it("an unknown email reveals nothing and sends nothing", async () => {
     const before = sent.length;
     await auth.api.requestPasswordReset({
       body: {
@@ -75,7 +75,7 @@ describe("recuperar a senha por e-mail", () => {
     expect(sent.length).toBe(before);
   });
 
-  it("senha nova curta é recusada", async () => {
+  it("a short new password is rejected", async () => {
     await auth.api.requestPasswordReset({
       body: {
         email: "reset@example.com",

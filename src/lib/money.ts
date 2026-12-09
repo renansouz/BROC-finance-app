@@ -22,7 +22,7 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Casas decimais da moeda (BRL 2, JPY 0, KWD 3). Código inválido lança RangeError.
+// Currency decimals (BRL 2, JPY 0, KWD 3). A bad code throws RangeError.
 export function currencyMinorDigits(currency: string): number {
   const options = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -52,7 +52,7 @@ function specFor({ currency, locale }: MoneyOptions): Spec {
   const symbolIndex = currencyParts.findIndex((p) => p.type === "currency");
   const integerIndex = currencyParts.findIndex((p) => p.type === "integer");
 
-  // Espaço como separador de milhar aceita espaço comum, NBSP e NBSP estreito.
+  // Thousands separator: space, NBSP or narrow NBSP.
   const groupClass = /^\s$/.test(group)
     ? "[ \\u00a0\\u202f]"
     : escapeRegExp(group);
@@ -73,9 +73,8 @@ function specFor({ currency, locale }: MoneyOptions): Spec {
   return spec;
 }
 
-// Entrada de valor no formato do idioma. O separador de milhar só vale em grupos
-// de 3 e a fração tem no máximo as casas da moeda. O resultado ("cents") é a
-// menor unidade da moeda (centavos no BRL, ienes inteiros no JPY).
+// Thousands separator only in groups of 3, fraction up to the currency decimals.
+// The result is in minor units.
 export function parseMoneyInput(
   input: string,
   options: MoneyOptions = DEFAULT_OPTIONS,
@@ -112,8 +111,7 @@ export function parseMoneyInput(
   return { ok: true, cents: Number(minor) };
 }
 
-// Formata a menor unidade da moeda. O valor vai ao Intl como texto decimal
-// exato, para não perder precisão perto do teto de inteiro seguro.
+// Pass an exact decimal string to Intl to keep precision near MAX_SAFE_INTEGER.
 export function formatMoney(
   minor: number,
   options: MoneyOptions = DEFAULT_OPTIONS,
@@ -134,7 +132,7 @@ export function formatMoney(
 
 export function formatBRL(cents: number): string {
   if (!Number.isSafeInteger(cents)) {
-    throw new RangeError("formatBRL espera centavos como inteiro seguro");
+    throw new RangeError("formatBRL expects cents as a safe integer");
   }
   return formatMoney(cents, DEFAULT_OPTIONS);
 }

@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import { type FormState, updateProfileAction } from "@/app/actions";
-import { Avatar } from "@/components/avatar";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
+import type { FormState } from "@/core/action-kit";
+import { updateProfileAction } from "@/core/actions";
+import type { Messages } from "@/core/i18n";
+import { Avatar } from "@/ui/avatar";
+import { Button } from "@/ui/button";
+import { Field } from "@/ui/field";
+import { FormMessage } from "@/ui/form-message";
 
 type Props = {
   name: string;
@@ -17,8 +18,7 @@ type Props = {
 
 const SIZE = 256;
 
-// Reduz a foto no próprio aparelho: quadrado de 256 px em JPEG. Assim ela é pequena
-// o bastante para guardar na conta sem servidor de arquivos.
+// Shrink the photo on the device (256 px JPEG) so it fits in the user row. No file storage.
 async function shrink(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const side = Math.min(bitmap.width, bitmap.height);
@@ -46,7 +46,6 @@ export function ProfileForm({ name, image, copy, errors }: Props) {
     updateProfileAction,
     {},
   );
-  // "keep" mantém a foto, "remove" tira, ou a foto nova já reduzida.
   const [avatar, setAvatar] = useState("keep");
   const [failed, setFailed] = useState(false);
   const file = useRef<HTMLInputElement>(null);

@@ -7,9 +7,9 @@ import {
 } from "@/lib/install-prompt";
 import { ICON_SIZES, iconUrl } from "@/lib/pwa";
 
-describe("manifest do app (F6-02)", () => {
+describe("app manifest", () => {
   const m = manifest();
-  it("abre o app direto, em tela cheia, em português", () => {
+  it("opens the app directly, fullscreen, in Portuguese", () => {
     expect(m).toMatchObject({
       name: "BROC. finance",
       short_name: "BROC.",
@@ -19,11 +19,11 @@ describe("manifest do app (F6-02)", () => {
       lang: "pt-BR",
     });
   });
-  it("usa as cores da marca", () => {
+  it("uses the brand colors", () => {
     expect(m.background_color).toBe("#f6f3ea");
     expect(m.theme_color).toBe("#f6f3ea");
   });
-  it("tem ícone 192 e 512, comuns e maskable", () => {
+  it("has 192 and 512 icons, regular and maskable", () => {
     const icons = m.icons ?? [];
     for (const size of ICON_SIZES) {
       for (const purpose of ["any", "maskable"]) {
@@ -38,23 +38,23 @@ describe("manifest do app (F6-02)", () => {
   });
 });
 
-describe("convite para instalar (F6-09)", () => {
+describe("install prompt", () => {
   const base = {
     visits: INSTALL_AFTER_VISITS,
     dismissed: false,
     installed: false,
   };
-  it("aparece na terceira visita", () => {
+  it("shows up on the third visit", () => {
     expect(INSTALL_AFTER_VISITS).toBe(3);
     expect(shouldOfferInstall({ ...base, visits: 2 })).toBe(false);
     expect(shouldOfferInstall(base)).toBe(true);
     expect(shouldOfferInstall({ ...base, visits: 9 })).toBe(true);
   });
-  it("não aparece se já instalou ou se a pessoa dispensou", () => {
+  it("doesn't show once installed or dismissed", () => {
     expect(shouldOfferInstall({ ...base, installed: true })).toBe(false);
     expect(shouldOfferInstall({ ...base, dismissed: true })).toBe(false);
   });
-  it("conta uma visita por abertura e lê o que estava guardado", () => {
+  it("counts one visit per open and reads what was stored", () => {
     expect(nextInstallState(null)).toEqual({ visits: 1, dismissed: false });
     expect(nextInstallState('{"visits":2,"dismissed":false}')).toEqual({
       visits: 3,
@@ -65,7 +65,7 @@ describe("convite para instalar (F6-09)", () => {
       dismissed: true,
     });
   });
-  it("lixo guardado vira estado novo, sem quebrar", () => {
+  it("stored garbage becomes a fresh state without breaking", () => {
     for (const bad of [
       "x",
       "{",

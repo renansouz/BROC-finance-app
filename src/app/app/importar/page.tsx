@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
-import { undoImportAction } from "@/app/actions";
-import { Notice } from "@/components/notice";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
+import { currentStep, importsOf, requireUser } from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
 import { formatMoney } from "@/lib/money";
-import { stepPath } from "@/lib/onboarding";
-import { currentStep, importsOf, requireUser } from "@/lib/session";
+import { undoImportAction } from "@/modules/finance/actions";
+import { Notice } from "@/ui/notice";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 import { ImportForm } from "./form";
 
 export const generateMetadata = () => pageMeta((m) => m.sheet.metaTitle);
@@ -31,11 +31,11 @@ async function Content({
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
   const { batches } = await importsOf(house);
-  const { ok, desfeita } = await searchParams;
+  const { ok, undone } = await searchParams;
   const done = typeof ok === "string" && /^\d+$/.test(ok) ? Number(ok) : null;
   const notice = done
     ? m.sheet.imported.replace("{n}", String(done))
-    : desfeita
+    : undone
       ? m.sheet.undone
       : null;
   const money = (v: number) =>
@@ -43,7 +43,7 @@ async function Content({
   return (
     <>
       <PageTitle title={m.sheet.title} />
-      {notice ? <Notice params={["ok", "desfeita"]}>{notice}</Notice> : null}
+      {notice ? <Notice params={["ok", "undone"]}>{notice}</Notice> : null}
       <section
         aria-labelledby="aviso"
         className="mb-5 rounded-2xl border-2 border-warning/50 bg-warning/10 px-4 py-3"

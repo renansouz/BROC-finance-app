@@ -1,24 +1,24 @@
 import { redirect } from "next/navigation";
-import { Notice } from "@/components/notice";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { fill } from "@/i18n";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { formatMoney } from "@/lib/money";
-import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
   payingAccounts,
   requireUser,
   statementsFrom,
   todayIn,
-} from "@/lib/session";
+} from "@/core/auth/session";
+import { fill } from "@/core/i18n";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { formatMoney } from "@/lib/money";
+import { Notice } from "@/ui/notice";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 import { PayStatement } from "./pay";
 
 export const generateMetadata = () => pageMeta((m) => m.statements.metaTitle);
 
-export default function FaturasPage({
+export default function StatementsPage({
   searchParams,
 }: PageProps<"/app/faturas">) {
   return (
@@ -39,7 +39,7 @@ async function List({
   const today = todayIn(house);
   const statements = await statementsFrom(house, today);
   const sources = await payingAccounts(house);
-  const { pago } = await searchParams;
+  const { paid } = await searchParams;
   const money = (v: number) =>
     formatMoney(v, { currency: house.currency, locale: house.locale });
   const dateLabel = (d: string) =>
@@ -51,7 +51,7 @@ async function List({
   return (
     <>
       <PageTitle title={m.statements.title} lead={m.statements.lead} />
-      {pago ? <Notice params={["pago"]}>{m.statements.payDone}</Notice> : null}
+      {paid ? <Notice params={["paid"]}>{m.statements.payDone}</Notice> : null}
       {statements.length === 0 ? (
         <p className="rounded-2xl border-2 border-line bg-surface px-5 py-4 text-base text-muted">
           {m.statements.empty} {m.statements.emptyHint}
@@ -89,7 +89,7 @@ async function List({
               <ul className="divide-y divide-line">
                 {s.items.map((i, idx) => (
                   <li
-                    // biome-ignore lint/suspicious/noArrayIndexKey: itens sem id próprio
+                    // biome-ignore lint/suspicious/noArrayIndexKey: items have no id
                     key={idx}
                     className="flex items-center gap-3 px-4 py-2.5"
                   >

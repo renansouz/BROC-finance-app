@@ -11,18 +11,18 @@ import {
 
 const ALL: Theme[] = ["light", "dark", "system"];
 
-describe("preferência de tema (F2-40)", () => {
-  it("o padrão é claro (S-72): vazio, lixo ou valor desconhecido", () => {
+describe("theme preference", () => {
+  it("default is light: empty, garbage or unknown value", () => {
     for (const raw of [null, undefined, "", "azul", "DARK", "1"]) {
       expect(parseTheme(raw)).toBe("light");
     }
   });
 
-  it("aceita claro, escuro e sistema", () => {
+  it("accepts light, dark and system", () => {
     for (const t of ALL) expect(parseTheme(t)).toBe(t);
   });
 
-  it("resolve: claro e escuro mandam; sistema segue o aparelho", () => {
+  it("resolve: light and dark win; system follows the device", () => {
     expect(resolveTheme("light", true)).toBe("light");
     expect(resolveTheme("dark", false)).toBe("dark");
     expect(resolveTheme("system", true)).toBe("dark");
@@ -61,7 +61,7 @@ function fakeDom(stored: string | null | "throws", systemDark: boolean) {
   return { classes, meta, doc, storage, matchMedia, stored: () => stored };
 }
 
-describe("script que aplica o tema antes da primeira pintura", () => {
+describe("script that applies the theme before the first paint", () => {
   const run = (d: ReturnType<typeof fakeDom>) =>
     new Function("document", "localStorage", "matchMedia", THEME_INIT_SCRIPT)(
       d.doc,
@@ -69,7 +69,7 @@ describe("script que aplica o tema antes da primeira pintura", () => {
       d.matchMedia,
     );
 
-  it("concorda com resolveTheme em todas as combinações", () => {
+  it("agrees with resolveTheme in every combination", () => {
     for (const stored of [null, "light", "dark", "system", "lixo"] as const) {
       for (const sys of [true, false]) {
         const d = fakeDom(stored, sys);
@@ -81,15 +81,15 @@ describe("script que aplica o tema antes da primeira pintura", () => {
     }
   });
 
-  it("armazenamento bloqueado não derruba a página nem escurece", () => {
+  it("blocked storage doesn't break the page or go dark", () => {
     const d = fakeDom("throws", true);
     expect(() => run(d)).not.toThrow();
     expect(d.classes.has("dark")).toBe(false);
   });
 });
 
-describe("applyTheme (quando a pessoa escolhe)", () => {
-  it("guarda a escolha e aplica na hora", () => {
+describe("applyTheme (when the user picks)", () => {
+  it("stores the choice and applies it right away", () => {
     const d = fakeDom(null, false);
     applyTheme("dark", { doc: d.doc, storage: d.storage, systemDark: false });
     expect(d.stored()).toBe("dark");
@@ -100,14 +100,14 @@ describe("applyTheme (quando a pessoa escolhe)", () => {
     expect(d.classes.has("dark")).toBe(false);
   });
 
-  it("sistema segue o aparelho e guarda 'system'", () => {
+  it("system follows the device and stores 'system'", () => {
     const d = fakeDom(null, true);
     applyTheme("system", { doc: d.doc, storage: d.storage, systemDark: true });
     expect(d.stored()).toBe("system");
     expect(d.classes.has("dark")).toBe(true);
   });
 
-  it("se não der para guardar, ainda aplica nesta visita", () => {
+  it("if it can't store, it still applies for this visit", () => {
     const d = fakeDom(null, false);
     const storage = {
       getItem: () => null,

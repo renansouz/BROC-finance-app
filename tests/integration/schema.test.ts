@@ -9,7 +9,7 @@ import {
   transactions,
   transfers,
   workspaces,
-} from "@/db/schema";
+} from "@/core/db/schema";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -122,7 +122,7 @@ function transfer(
   };
 }
 
-// Executa a operação e devolve o código e o nome da restrição violada pelo Postgres.
+// Runs the op and returns the Postgres error code and violated constraint.
 async function violation(
   op: PromiseLike<unknown>,
 ): Promise<{ code?: string; constraint?: string }> {
@@ -143,7 +143,7 @@ const CHECK = "23514";
 const FK = "23503";
 const UNIQUE = "23505";
 
-describe("schema: integridade no banco", () => {
+describe("schema: DB integrity", () => {
   beforeAll(async () => {
     ctx = await resetTestDatabase();
   }, 60_000);
@@ -152,8 +152,8 @@ describe("schema: integridade no banco", () => {
     await ctx?.pool.end();
   });
 
-  describe("casa e membros", () => {
-    it("a casa nasce com idioma, país, moeda e fuso padrão", async () => {
+  describe("household and members", () => {
+    it("the household starts with default locale, country, currency and time zone", async () => {
       const s = await seed("Padrão");
       const [row] = await db()
         .select()
@@ -167,7 +167,7 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("a mesma pessoa não entra duas vezes na mesma casa, mas pode estar em duas", async () => {
+    it("the same person can't join the same household twice, but can be in two", async () => {
       const a = await seed("A");
       const b = await seed("B");
       const dup = await violation(
@@ -192,7 +192,7 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("portador não pode apontar para membro de outra casa", async () => {
+    it("a holder can't point to another household's member", async () => {
       const a = await seed("A");
       const b = await seed("B");
       const bad = await violation(
@@ -207,10 +207,10 @@ describe("schema: integridade no banco", () => {
     });
   });
 
-  describe("contas, cartões e instrumentos", () => {
-    it("conta individual exige dono e conta compartilhada não pode ter dono", async () => {
+  describe("accounts, cards and instruments", () => {
+    it("a personal account needs an owner and a shared one can't have one", async () => {
       const s = await seed("Contas");
-      const semDono = await violation(
+      const noOwner = await violation(
         db().insert(financialAccounts).values({
           id: newId(),
           workspaceId: s.ws,
@@ -219,11 +219,11 @@ describe("schema: integridade no banco", () => {
           ownership: "individual",
         }),
       );
-      expect(semDono).toEqual({
+      expect(noOwner).toEqual({
         code: CHECK,
         constraint: "financial_accounts_owner_check",
       });
-      const comDono = await violation(
+      const withOwner = await violation(
         db().insert(financialAccounts).values({
           id: newId(),
           workspaceId: s.ws,
@@ -233,7 +233,7 @@ describe("schema: integridade no banco", () => {
           ownerMemberId: s.member,
         }),
       );
-      expect(comDono).toEqual({
+      expect(withOwner).toEqual({
         code: CHECK,
         constraint: "financial_accounts_owner_check",
       });
@@ -243,7 +243,7 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("conta de benefício precisa ser restrita (FR-18)", async () => {
+    it("a benefit account must be restricted (FR-18)", async () => {
       const s = await seed("VR");
       const livre = await violation(
         db().insert(financialAccounts).values({
@@ -261,7 +261,7 @@ describe("schema: integridade no banco", () => {
       await extraAccount(s, { type: "benefit", restricted: true });
     });
 
-    it("dono de conta de outra casa é recusado", async () => {
+    it("an owner from another household is rejected", async () => {
       const a = await seed("A");
       const b = await seed("B");
       const bad = await violation(
@@ -280,7 +280,7 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("cartão de crédito: fechamento e vencimento entre 1 e 31, um perfil por conta", async () => {
+    it("credit card: closing and due days from 1 to 31, one profile per account", async () => {
       const s = await seed("Cartão");
       const credit = await extraAccount(s, { type: "credit_liability" });
       const fecha = await violation(
@@ -331,7 +331,7 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("instrumento guarda só os 4 últimos dígitos do cartão", async () => {
+    it("an instrument keeps only the card's last 4 digits", async () => {
       const s = await seed("Instrumento");
       const bad = await violation(
         db().insert(instruments).values({
@@ -350,10 +350,10 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("instrumento não liga conta ou portador de outra casa", async () => {
+    it("an instrument can't link another household's account or holder", async () => {
       const a = await seed("A");
       const b = await seed("B");
-      const conta = await violation(
+      const account = await violation(
         db().insert(instruments).values({
           id: newId(),
           workspaceId: a.ws,
@@ -363,8 +363,11 @@ describe("schema: integridade no banco", () => {
           type: "debit_card",
         }),
       );
-      expect(conta).toEqual({ code: FK, constraint: "instruments_account_fk" });
-      const portador = await violation(
+      expect(account).toEqual({
+        code: FK,
+        constraint: "instruments_account_fk",
+      });
+      const holder = await violation(
         db().insert(instruments).values({
           id: newId(),
           workspaceId: a.ws,
@@ -374,15 +377,15 @@ describe("schema: integridade no banco", () => {
           type: "debit_card",
         }),
       );
-      expect(portador).toEqual({
+      expect(holder).toEqual({
         code: FK,
         constraint: "instruments_holder_fk",
       });
     });
   });
 
-  describe("movimentações", () => {
-    it("aceita uma despesa válida e devolve o maior inteiro seguro sem perder precisão", async () => {
+  describe("movements", () => {
+    it("accepts a valid expense and returns the max safe integer without losing precision", async () => {
       const s = await seed("Despesa");
       const id = newId();
       await db()
@@ -395,7 +398,7 @@ describe("schema: integridade no banco", () => {
       expect(row?.amountMinor).toBe(Number.MAX_SAFE_INTEGER);
     });
 
-    it("valor zero ou negativo é recusado", async () => {
+    it("zero or negative amounts are rejected", async () => {
       const s = await seed("Valor");
       for (const amountMinor of [0, -5]) {
         const bad = await violation(
@@ -408,7 +411,7 @@ describe("schema: integridade no banco", () => {
       }
     });
 
-    it("o sentido precisa combinar com o tipo (despesa sai, salário entra, ajuste vale nos dois)", async () => {
+    it("direction must match the kind (expense out, salary in, adjustment either way)", async () => {
       const s = await seed("Sentido");
       const despesaEntrando = await violation(
         db()
@@ -439,7 +442,7 @@ describe("schema: integridade no banco", () => {
         .values(tx(s, { kind: "adjustment", direction: "out" }));
     });
 
-    it("a competência é sempre o dia 1 do mês", async () => {
+    it("competence is always day 1 of the month", async () => {
       const s = await seed("Competência");
       const bad = await violation(
         db()
@@ -452,16 +455,16 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("estorno só existe ligado à compra original (FR-14)", async () => {
+    it("a refund only exists linked to the original purchase (FR-14)", async () => {
       const s = await seed("Estorno");
       const original = tx(s);
       await db().insert(transactions).values(original);
-      const semOriginal = await violation(
+      const noOriginal = await violation(
         db()
           .insert(transactions)
           .values(tx(s, { kind: "refund", direction: "in" })),
       );
-      expect(semOriginal).toEqual({
+      expect(noOriginal).toEqual({
         code: CHECK,
         constraint: "transactions_refund_check",
       });
@@ -481,7 +484,7 @@ describe("schema: integridade no banco", () => {
         );
     });
 
-    it("estorno não aponta para compra de outra casa", async () => {
+    it("a refund can't point to another household's purchase", async () => {
       const a = await seed("A");
       const b = await seed("B");
       const deB = tx(b);
@@ -496,14 +499,14 @@ describe("schema: integridade no banco", () => {
       expect(bad).toEqual({ code: FK, constraint: "transactions_reverses_fk" });
     });
 
-    it("movimentação individual exige dono e compartilhada não pode ter (FR-24)", async () => {
+    it("a personal movement needs an owner and a shared one can't have one (FR-24)", async () => {
       const s = await seed("Pertence a");
-      const semDono = await violation(
+      const noOwner = await violation(
         db()
           .insert(transactions)
           .values(tx(s, { ownership: "individual" })),
       );
-      expect(semDono).toEqual({
+      expect(noOwner).toEqual({
         code: CHECK,
         constraint: "transactions_owner_check",
       });
@@ -512,15 +515,15 @@ describe("schema: integridade no banco", () => {
         .values(tx(s, { ownership: "individual", ownerMemberId: s.member }));
     });
 
-    it("não liga conta, instrumento ou membro de outra casa", async () => {
+    it("can't link another household's account, instrument or member", async () => {
       const a = await seed("A");
       const b = await seed("B");
-      const conta = await violation(
+      const account = await violation(
         db()
           .insert(transactions)
           .values(tx(a, { accountId: b.account })),
       );
-      expect(conta).toEqual({
+      expect(account).toEqual({
         code: FK,
         constraint: "transactions_account_fk",
       });
@@ -533,18 +536,18 @@ describe("schema: integridade no banco", () => {
         code: FK,
         constraint: "transactions_instrument_fk",
       });
-      const membro = await violation(
+      const member = await violation(
         db()
           .insert(transactions)
           .values(tx(a, { registeredByMemberId: b.member })),
       );
-      expect(membro).toEqual({
+      expect(member).toEqual({
         code: FK,
         constraint: "transactions_registered_by_fk",
       });
     });
 
-    it("a chave de idempotência não duplica dentro da casa, mas vale em outra (FR-29)", async () => {
+    it("the idempotency key doesn't duplicate within a household but works in another (FR-29)", async () => {
       const a = await seed("A");
       const b = await seed("B");
       await db()
@@ -567,15 +570,15 @@ describe("schema: integridade no banco", () => {
     });
   });
 
-  describe("transferências", () => {
-    it("aceita uma transferência entre duas contas da casa", async () => {
+  describe("transfers", () => {
+    it("accepts a transfer between two household accounts", async () => {
       const s = await seed("Transferência");
       const poupanca = await extraAccount(s);
       await db().insert(transfers).values(transfer(s, poupanca));
     });
 
-    it("origem e destino precisam ser contas diferentes", async () => {
-      const s = await seed("Mesma conta");
+    it("source and target must be different accounts", async () => {
+      const s = await seed("Mesma account");
       const bad = await violation(
         db().insert(transfers).values(transfer(s, s.account)),
       );
@@ -585,7 +588,7 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("valor zero é recusado", async () => {
+    it("zero amount is rejected", async () => {
       const s = await seed("Valor");
       const poupanca = await extraAccount(s);
       const bad = await violation(
@@ -599,7 +602,7 @@ describe("schema: integridade no banco", () => {
       });
     });
 
-    it("o destino não pode ser conta de outra casa", async () => {
+    it("the target can't be another household's account", async () => {
       const a = await seed("A");
       const b = await seed("B");
       const bad = await violation(

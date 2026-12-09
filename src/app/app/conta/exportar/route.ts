@@ -1,8 +1,7 @@
-import { getDb } from "@/db/client";
-import { exportMyData } from "@/domain/account/service";
-import { currentStep, getCurrentUser } from "@/lib/session";
+import { exportMyData } from "@/core/account/service";
+import { currentStep, getCurrentUser } from "@/core/auth/session";
+import { getDb } from "@/core/db/client";
 
-// Cópia dos dados da casa da pessoa, para download (portabilidade, LGPD).
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return new Response(null, { status: 401 });

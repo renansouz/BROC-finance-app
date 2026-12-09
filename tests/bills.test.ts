@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { billSchedule } from "@/domain/bills/schedule";
+import { billSchedule } from "@/modules/finance/bills/schedule";
 
-describe("billSchedule: ocorrências de uma conta fixa mensal (F3-10, F3-11)", () => {
-  it("um vencimento por mês, no dia escolhido", () => {
+describe("billSchedule: occurrences of a monthly bill", () => {
+  it("one due date per month, on the chosen day", () => {
     expect(
       billSchedule({
         dueDay: 10,
@@ -17,7 +17,7 @@ describe("billSchedule: ocorrências de uma conta fixa mensal (F3-10, F3-11)", (
     ]);
   });
 
-  it("mês curto vence no último dia (31 em fevereiro, 30 em abril)", () => {
+  it("short months fall on the last day (31 in February, 30 in April)", () => {
     const r = billSchedule({
       dueDay: 31,
       startMonth: "2027-01",
@@ -40,7 +40,7 @@ describe("billSchedule: ocorrências de uma conta fixa mensal (F3-10, F3-11)", (
     ).toBe("2028-02-29"); // ano bissexto
   });
 
-  it("só dentro do início e do fim da conta", () => {
+  it("only between the bill's start and end", () => {
     const r = billSchedule({
       dueDay: 5,
       startMonth: "2027-02",
@@ -51,7 +51,7 @@ describe("billSchedule: ocorrências de uma conta fixa mensal (F3-10, F3-11)", (
     expect(r.map((x) => x.month)).toEqual(["2027-02", "2027-03", "2027-04"]);
   });
 
-  it("janela vazia quando a conta ainda não começou ou já acabou", () => {
+  it("empty window when the bill hasn't started or already ended", () => {
     expect(
       billSchedule({
         dueDay: 5,
@@ -71,7 +71,7 @@ describe("billSchedule: ocorrências de uma conta fixa mensal (F3-10, F3-11)", (
     ).toEqual([]);
   });
 
-  it("recusa dia ou mês inválido", () => {
+  it("rejects an invalid day or month", () => {
     expect(() =>
       billSchedule({
         dueDay: 0,

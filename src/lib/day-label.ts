@@ -1,6 +1,4 @@
-// Rótulo de um dia da lista: "Hoje", "Ontem" ou "qui., 3 de dez." no idioma da casa.
-// As datas são de calendário (AAAA-MM-DD), sem hora: formatar em UTC evita que o
-// fuso do servidor mude o dia.
+// Calendar dates have no time, so format in UTC to keep the day.
 export function dayLabel(
   date: string,
   today: string,
@@ -19,7 +17,6 @@ export function dayLabel(
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
-// Nome do mês para o título ("dezembro").
 export function monthName(month: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
     month: "long",

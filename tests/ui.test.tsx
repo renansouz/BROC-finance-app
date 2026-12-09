@@ -1,38 +1,38 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Mascot } from "@/components/mascot";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { FormMessage } from "@/components/ui/form-message";
+import { Button } from "@/ui/button";
+import { Field } from "@/ui/field";
+import { FormMessage } from "@/ui/form-message";
+import { Mascot } from "@/ui/mascot";
 
-// O React serializa alguns atributos em camelCase: asserções ignoram maiúsculas.
+// React serializes some attributes in camelCase, so asserts ignore case.
 const html = (el: React.ReactElement) => renderToStaticMarkup(el).toLowerCase();
 
 describe("Button", () => {
-  it("tem alvo de toque de 48 px ou mais", () => {
+  it("has a 48 px or bigger touch target", () => {
     expect(html(<Button>Entrar</Button>)).toContain("min-h-12");
   });
 
-  it("carregando: desabilita e avisa o leitor de tela", () => {
+  it("loading: disables and tells the screen reader", () => {
     const out = html(<Button pending>Entrar</Button>);
     expect(out).toContain("disabled");
     expect(out).toContain('aria-busy="true"');
   });
 
-  it("é type=submit por padrão só quando pedido", () => {
+  it("is type=submit by default only when asked", () => {
     expect(html(<Button type="submit">Ok</Button>)).toContain('type="submit"');
     expect(html(<Button>Ok</Button>)).toContain('type="button"');
   });
 });
 
 describe("Field", () => {
-  it("liga rótulo e campo", () => {
+  it("links label and input", () => {
     const out = html(<Field name="email" label="E-mail" type="email" />);
     expect(out).toContain('for="email"');
     expect(out).toContain('id="email"');
   });
 
-  it("com erro: aria-invalid e a mensagem ligada por aria-describedby", () => {
+  it("with an error: aria-invalid and the message linked by aria-describedby", () => {
     const out = html(
       <Field name="email" label="E-mail" error="Escreva um e-mail válido." />,
     );
@@ -42,7 +42,7 @@ describe("Field", () => {
     expect(out).toContain("escreva um e-mail válido.");
   });
 
-  it("sem erro: mostra a dica e não marca inválido", () => {
+  it("without an error: shows the hint and isn't invalid", () => {
     const out = html(
       <Field name="password" label="Senha" hint="Pelo menos 10 caracteres." />,
     );
@@ -52,26 +52,26 @@ describe("Field", () => {
 });
 
 describe("FormMessage", () => {
-  it("não renderiza nada sem mensagem", () => {
+  it("renders nothing without a message", () => {
     expect(html(<FormMessage />)).toBe("");
   });
 
-  it("usa role=alert para ser lido na hora", () => {
+  it("uses role=alert so it's read right away", () => {
     expect(html(<FormMessage>Falhou.</FormMessage>)).toContain('role="alert"');
   });
 });
 
 describe("Mascot", () => {
-  it("a altura segue a proporção real da pose (sem distorcer nem pular)", () => {
-    const out = html(<Mascot pose="padrao" size={120} />);
+  it("height follows the pose's real ratio (no distortion, no jump)", () => {
+    const out = html(<Mascot pose="default" size={120} />);
     expect(out).toContain('width="120"');
     expect(out).toContain('height="136"');
     expect(out).not.toContain("h-auto");
   });
 
-  it("é decorativo (alt vazio) e aponta para a pose", () => {
-    const out = html(<Mascot pose="acenando" size={120} />);
+  it("is decorative (empty alt) and points to the pose", () => {
+    const out = html(<Mascot pose="waving" size={120} />);
     expect(out).toContain('alt=""');
-    expect(out).toContain("acenando.webp");
+    expect(out).toContain("waving.webp");
   });
 });

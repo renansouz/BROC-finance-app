@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
+import { withWorkspace } from "@/core/db/with-workspace";
+import {
+  createFirstHouse,
+  listCategories,
+  listPeople,
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
 import {
   addCategory,
   CategoryError,
   removeCategory,
   renameCategory,
-} from "@/domain/categories/service";
-import {
-  createFirstHouse,
-  listCategories,
-  listPeople,
-} from "@/domain/households/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/categories/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -27,7 +27,7 @@ async function house() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Casa",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
   const people = await withWorkspace(ctx.db, workspaceId, (tx) =>
@@ -45,15 +45,15 @@ const code = (p: Promise<unknown>) =>
     (e: unknown) => (e instanceof CategoryError ? e.code : String(e)),
   );
 
-describe("categorias da casa (E13)", () => {
-  it("cria uma categoria própria, sem espaços sobrando, e ela aparece na lista", async () => {
+describe("household categories", () => {
+  it("creates a custom category, trimmed, and it shows up in the list", async () => {
     const h = await house();
     const { id } = await addCategory(ctx.db, h.actor, "  Pets  ");
     const found = (await h.list()).find((c) => c.id === id);
     expect(found).toMatchObject({ name: "Pets", systemKey: null });
   });
 
-  it("recusa nome vazio ou com mais de 30 caracteres", async () => {
+  it("rejects an empty name or one over 30 chars", async () => {
     const h = await house();
     expect(await code(addCategory(ctx.db, h.actor, "   "))).toBe(
       "invalid_name",
@@ -63,7 +63,7 @@ describe("categorias da casa (E13)", () => {
     );
   });
 
-  it("recusa nome repetido, sem ligar para maiúscula ou acento, e nome de categoria padrão", async () => {
+  it("rejects a repeated name, ignoring case and accents, and a default category name", async () => {
     const h = await house();
     await addCategory(ctx.db, h.actor, "Pets");
     expect(await code(addCategory(ctx.db, h.actor, "pets"))).toBe("name_taken");
@@ -74,7 +74,7 @@ describe("categorias da casa (E13)", () => {
     );
   });
 
-  it("renomeia só categoria própria; a padrão não muda de nome", async () => {
+  it("only custom categories can be renamed; defaults keep their name", async () => {
     const h = await house();
     const { id } = await addCategory(ctx.db, h.actor, "Pets");
     await renameCategory(ctx.db, h.actor, id, "Bichos");
@@ -85,14 +85,14 @@ describe("categorias da casa (E13)", () => {
     ).toBe("not_custom");
   });
 
-  it("renomear para o próprio nome (só mudando a maiúscula) é permitido", async () => {
+  it("renaming to its own name (case change only) is allowed", async () => {
     const h = await house();
     const { id } = await addCategory(ctx.db, h.actor, "pets");
     await renameCategory(ctx.db, h.actor, id, "Pets");
     expect((await h.list()).find((c) => c.id === id)?.name).toBe("Pets");
   });
 
-  it("remover tira da lista (exclusão lógica) e libera o nome", async () => {
+  it("removing hides it (soft delete) and frees the name", async () => {
     const h = await house();
     const { id } = await addCategory(ctx.db, h.actor, "Pets");
     await removeCategory(ctx.db, h.actor, id);
@@ -100,7 +100,7 @@ describe("categorias da casa (E13)", () => {
     await addCategory(ctx.db, h.actor, "Pets");
   });
 
-  it("dá para remover categoria padrão, mas nunca a última", async () => {
+  it("a default category can be removed, but never the last one", async () => {
     const h = await house();
     const all = await h.list();
     for (const c of all.slice(0, -1)) {
@@ -113,7 +113,7 @@ describe("categorias da casa (E13)", () => {
     expect(await h.list()).toHaveLength(1);
   });
 
-  it("no máximo 30 categorias ativas", async () => {
+  it("at most 30 active categories", async () => {
     const h = await house();
     const have = (await h.list()).length;
     for (let i = 0; i < 30 - have; i++) {
@@ -122,7 +122,7 @@ describe("categorias da casa (E13)", () => {
     expect(await code(addCategory(ctx.db, h.actor, "A mais"))).toBe("too_many");
   });
 
-  it("uma casa não mexe nas categorias de outra", async () => {
+  it("a household can't touch another household's categories", async () => {
     const a = await house();
     const b = await house();
     const mine = await addCategory(ctx.db, a.actor, "Minha");

@@ -1,21 +1,21 @@
 import { redirect } from "next/navigation";
-import { MethodManager } from "@/components/method-manager";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
 import {
   currentStep,
   firstName,
   myMethodsOf,
   peopleOf,
   requireUser,
-} from "@/lib/session";
+} from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { MethodManager } from "@/modules/finance/components/method-manager";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 
 export const generateMetadata = () => pageMeta((m) => m.methods.metaTitle);
 
-export default function PagamentosPage() {
+export default function PaymentMethodsPage() {
   return (
     <PageShell backHref="/app/conta" back={(m) => m.methods.back}>
       <Content />

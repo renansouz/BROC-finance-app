@@ -1,8 +1,7 @@
 import type { MetadataRoute } from "next";
 import { ICON_SIZES, iconUrl } from "@/lib/pwa";
 
-// Manifesto do app instalável. O iPhone usa nome, ícones e theme_color daqui;
-// background_color ele ignora, então a abertura de verdade é a tela de carregar.
+// iOS ignores background_color, so the real splash is the loading screen.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/app",

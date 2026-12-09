@@ -1,22 +1,27 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Notice } from "@/components/notice";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { buttonClass } from "@/components/ui/button";
-import { canChangeIncome } from "@/domain/income/service";
-import { fill } from "@/i18n";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
+import {
+  currentStep,
+  incomesFor,
+  requireUser,
+  todayIn,
+} from "@/core/auth/session";
+import { fill } from "@/core/i18n";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
 import { monthName } from "@/lib/day-label";
 import { formatMoney } from "@/lib/money";
-import { stepPath } from "@/lib/onboarding";
-import { currentStep, incomesFor, requireUser, todayIn } from "@/lib/session";
+import { canChangeIncome } from "@/modules/finance/income/service";
+import { buttonClass } from "@/ui/button";
+import { Notice } from "@/ui/notice";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 import { IncomeRow } from "./income-row";
 
 export const generateMetadata = () => pageMeta((m) => m.income.metaTitle);
 
-export default function ReceitasPage({
+export default function IncomeListPage({
   searchParams,
 }: PageProps<"/app/receitas">) {
   return (
@@ -35,14 +40,14 @@ async function List({
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
   const today = todayIn(house);
-  const { criada, atualizada, excluida, recebida } = await searchParams;
-  const notice = criada
+  const { created, updated, deleted, received } = await searchParams;
+  const notice = created
     ? m.income.created
-    : atualizada
+    : updated
       ? m.income.updated
-      : excluida
+      : deleted
         ? m.income.deleted
-        : recebida
+        : received
           ? m.income.receivedDone
           : null;
   const { current: now, next } = await incomesFor(house, today);
@@ -94,7 +99,7 @@ async function List({
     <>
       <PageTitle title={m.income.title} lead={m.income.lead} />
       {notice ? (
-        <Notice params={["criada", "atualizada", "excluida", "recebida"]}>
+        <Notice params={["created", "updated", "deleted", "received"]}>
           {notice}
         </Notice>
       ) : null}

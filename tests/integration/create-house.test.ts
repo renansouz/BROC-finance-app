@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { authUsers } from "@/db/schema";
-import { withUser } from "@/db/with-user";
-import { withWorkspace } from "@/db/with-workspace";
-import { createHouse, listMyHouses } from "@/domain/households/service";
+import { authUsers } from "@/core/db/schema";
+import { withUser } from "@/core/db/with-user";
+import { withWorkspace } from "@/core/db/with-workspace";
+import { createHouse, listMyHouses } from "@/core/households/service";
 import { newId } from "@/lib/ids";
 import { resetTestDatabase } from "./helpers/test-db";
 
@@ -20,20 +20,20 @@ function myHouses(userId: string) {
   return withUser(ctx.db, userId, (tx) => listMyHouses(tx));
 }
 
-describe("criar a primeira casa (F2-10)", () => {
-  let renan: string;
-  let nicole: string;
+describe("creating the first household", () => {
+  let leo: string;
+  let ana: string;
   let rejected: string;
   let first: Awaited<ReturnType<typeof createHouse>>;
 
   beforeAll(async () => {
     ctx = await resetTestDatabase();
-    renan = await newUser("renan@example.com");
-    nicole = await newUser("nicole@example.com");
+    leo = await newUser("leo@example.com");
+    ana = await newUser("ana@example.com");
     rejected = await newUser("rejeitado@example.com");
-    first = await createHouse(ctx.db, renan, {
-      name: "Casa Renan e Nicole",
-      displayName: "Renan",
+    first = await createHouse(ctx.db, leo, {
+      name: "Casa Leo e Ana",
+      displayName: "Leo",
     });
   });
 
@@ -41,8 +41,8 @@ describe("criar a primeira casa (F2-10)", () => {
     await ctx.pool.end();
   });
 
-  it("a pessoa enxerga a casa criada e é a dona", async () => {
-    const houses = await myHouses(renan);
+  it("the person sees the household and owns it", async () => {
+    const houses = await myHouses(leo);
     expect(
       houses.map((h) => [
         h.workspaceId,
@@ -52,17 +52,11 @@ describe("criar a primeira casa (F2-10)", () => {
         h.displayName,
       ]),
     ).toEqual([
-      [
-        first.workspaceId,
-        "Casa Renan e Nicole",
-        "owner",
-        first.memberId,
-        "Renan",
-      ],
+      [first.workspaceId, "Casa Leo e Ana", "owner", first.memberId, "Leo"],
     ]);
   });
 
-  it("o portador nasce ligado ao membro dono", async () => {
+  it("the holder starts linked to the owner member", async () => {
     const holderRows = await withWorkspace(ctx.db, first.workspaceId, (tx) =>
       tx.execute(sql`select id, member_id, name from holders`),
     );
@@ -70,7 +64,7 @@ describe("criar a primeira casa (F2-10)", () => {
     expect(holderRows.rows[0]).toMatchObject({
       id: first.holderId,
       member_id: first.memberId,
-      name: "Renan",
+      name: "Leo",
     });
     const memberRows = await withWorkspace(ctx.db, first.workspaceId, (tx) =>
       tx.execute(sql`select role from members`),
@@ -78,8 +72,8 @@ describe("criar a primeira casa (F2-10)", () => {
     expect(memberRows.rows).toEqual([{ role: "owner" }]);
   });
 
-  it("a casa nasce com idioma, moeda e fuso do Brasil", async () => {
-    const [house] = await myHouses(renan);
+  it("the household starts with Brazil's locale, currency and time zone", async () => {
+    const [house] = await myHouses(leo);
     expect(house).toMatchObject({
       locale: "pt-BR",
       currency: "BRL",
@@ -87,47 +81,47 @@ describe("criar a primeira casa (F2-10)", () => {
     });
   });
 
-  it("outra pessoa não enxerga a casa criada", async () => {
-    expect(await myHouses(nicole)).toEqual([]);
+  it("another person can't see the created household", async () => {
+    expect(await myHouses(ana)).toEqual([]);
   });
 
-  it("a mesma pessoa pode ter duas casas", async () => {
+  it("the same person can have two households", async () => {
     const user = await newUser("duas@example.com");
     await createHouse(ctx.db, user, {
-      name: "Casa Renan e Nicole",
+      name: "Casa Leo e Ana",
       displayName: "Eu",
     });
     await createHouse(ctx.db, user, { name: "Sítio", displayName: "Eu" });
     const houses = await myHouses(user);
     expect(houses.map((h) => h.name).sort()).toEqual(
-      ["Casa Renan e Nicole", "Sítio"].sort(),
+      ["Casa Leo e Ana", "Sítio"].sort(),
     );
     expect(houses.every((h) => h.role === "owner")).toBe(true);
   });
 
-  it("nome vazio é recusado", async () => {
+  it("an empty name is rejected", async () => {
     await expect(
-      createHouse(ctx.db, rejected, { name: "   ", displayName: "Renan" }),
+      createHouse(ctx.db, rejected, { name: "   ", displayName: "Leo" }),
     ).rejects.toThrow();
   });
 
-  it("campo desconhecido é recusado: o papel não vem do formulário", async () => {
+  it("an unknown field is rejected: the role never comes from the form", async () => {
     await expect(
       createHouse(ctx.db, rejected, {
         name: "Casa",
-        displayName: "Renan",
+        displayName: "Leo",
         role: "member",
       }),
     ).rejects.toThrow();
   });
 
-  it("id de usuário que não é UUID é recusado", async () => {
+  it("a non-UUID user id is rejected", async () => {
     await expect(
-      createHouse(ctx.db, "abc", { name: "Casa", displayName: "Renan" }),
+      createHouse(ctx.db, "abc", { name: "Casa", displayName: "Leo" }),
     ).rejects.toThrow();
   });
 
-  it("depois das recusas, nada foi criado", async () => {
+  it("after the rejections, nothing was created", async () => {
     expect(await myHouses(rejected)).toEqual([]);
   });
 });

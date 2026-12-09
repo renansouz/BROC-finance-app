@@ -1,21 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import { createBill } from "@/domain/bills/service";
-import { listMonth, recordExpense } from "@/domain/expenses/service";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
-} from "@/domain/households/service";
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
+import { createBill } from "@/modules/finance/bills/service";
+import { listMonth, recordExpense } from "@/modules/finance/expenses/service";
 import {
   createPaymentMethods,
   deletePaymentMethod,
   listMyPaymentMethods,
   PaymentError,
   renamePaymentMethod,
-} from "@/domain/payments/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -40,21 +40,21 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
   const people = await read((tx) => listPeople(tx));
-  const renan = people.find((p) => p.displayName === "Renan")?.memberId;
-  const nicole = people.find((p) => p.displayName === "Nicole")?.memberId;
-  if (!renan || !nicole) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan, {
+  const leo = people.find((p) => p.displayName === "Leo")?.memberId;
+  const ana = people.find((p) => p.displayName === "Ana")?.memberId;
+  if (!leo || !ana) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo, {
     items: [
-      { name: "Pix Renan", kind: "pix", payer: "me" },
+      { name: "Pix Leo", kind: "pix", payer: "me" },
       {
-        name: "Crédito Renan",
+        name: "Crédito Leo",
         kind: "credit",
         payer: "me",
         closingDay: 5,
@@ -62,39 +62,34 @@ async function family() {
       },
     ],
   });
-  await createPaymentMethods(ctx.db, workspaceId, nicole, {
-    items: [{ name: "Pix Nicole", kind: "pix", payer: "me" }],
+  await createPaymentMethods(ctx.db, workspaceId, ana, {
+    items: [{ name: "Pix Ana", kind: "pix", payer: "me" }],
   });
-  const mine = await read((tx) => listMyPaymentMethods(tx, renan));
-  const hers = await read((tx) => listMyPaymentMethods(tx, nicole));
+  const mine = await read((tx) => listMyPaymentMethods(tx, leo));
+  const hers = await read((tx) => listMyPaymentMethods(tx, ana));
   const cats = await read((tx) => listCategories(tx));
   return {
     workspaceId,
-    actor: { workspaceId, memberId: renan },
-    nicoleActor: { workspaceId, memberId: nicole },
+    actor: { workspaceId, memberId: leo },
+    anaActor: { workspaceId, memberId: ana },
     mine: (name: string) =>
       mine.find((m) => m.name === name)?.instrumentId as string,
     hers: hers[0]?.instrumentId as string,
     myNames: async () =>
-      (await read((tx) => listMyPaymentMethods(tx, renan))).map((m) => m.name),
+      (await read((tx) => listMyPaymentMethods(tx, leo))).map((m) => m.name),
     cat: cats[0]?.id as string,
   };
 }
 
-describe("meios de pagamento: renomear e excluir", () => {
-  it("renomeia o meio da própria pessoa (instrumento e conta)", async () => {
+describe("payment methods: rename and delete", () => {
+  it("renames the person's own method (instrument and account)", async () => {
     const f = await family();
-    await renamePaymentMethod(
-      ctx.db,
-      f.actor,
-      f.mine("Pix Renan"),
-      "Pix Nubank",
-    );
+    await renamePaymentMethod(ctx.db, f.actor, f.mine("Pix Leo"), "Pix Nubank");
     expect(await f.myNames()).toContain("Pix Nubank");
-    expect(await f.myNames()).not.toContain("Pix Renan");
+    expect(await f.myNames()).not.toContain("Pix Leo");
   });
 
-  it("não deixa mexer no meio de outra pessoa nem repetir nome", async () => {
+  it("can't touch someone else's method or repeat a name", async () => {
     const f = await family();
     expect(
       await codeOf(renamePaymentMethod(ctx.db, f.actor, f.hers, "X")),
@@ -107,38 +102,38 @@ describe("meios de pagamento: renomear e excluir", () => {
         renamePaymentMethod(
           ctx.db,
           f.actor,
-          f.mine("Pix Renan"),
-          " crédito renan ",
+          f.mine("Pix Leo"),
+          " crédito leo ",
         ),
       ),
     ).toBe("name_taken");
     expect(
       await codeOf(
-        renamePaymentMethod(ctx.db, f.actor, f.mine("Pix Renan"), "  "),
+        renamePaymentMethod(ctx.db, f.actor, f.mine("Pix Leo"), "  "),
       ),
     ).toBe("erro");
   });
 
-  it("excluir some das escolhas e mantém os gastos antigos", async () => {
+  it("deleting hides it from pickers and keeps old expenses", async () => {
     const f = await family();
     await recordExpense(ctx.db, f.actor, {
       key: newId(),
       amountMinor: 1000,
       categoryId: f.cat,
-      instrumentId: f.mine("Pix Renan"),
+      instrumentId: f.mine("Pix Leo"),
       belongsTo: "me",
       purchaseDate: "2026-12-02",
       installments: 1,
     });
-    await deletePaymentMethod(ctx.db, f.actor, f.mine("Pix Renan"));
-    expect(await f.myNames()).toEqual(["Crédito Renan"]);
+    await deletePaymentMethod(ctx.db, f.actor, f.mine("Pix Leo"));
+    expect(await f.myNames()).toEqual(["Crédito Leo"]);
     const items = await withWorkspace(ctx.db, f.workspaceId, (tx) =>
       listMonth(tx, "2026-12"),
     );
     expect(items.items).toHaveLength(1);
   });
 
-  it("nunca deixa a pessoa sem nenhum meio e libera a conta fixa que usava o meio", async () => {
+  it("never leaves the person without a method and frees the bill that used it", async () => {
     const f = await family();
     await createBill(
       ctx.db,
@@ -148,17 +143,15 @@ describe("meios de pagamento: renomear e excluir", () => {
         amountMinor: 100_000,
         categoryId: f.cat,
         belongsTo: "me",
-        instrumentId: f.mine("Pix Renan"),
+        instrumentId: f.mine("Pix Leo"),
         dueDay: 10,
         startMonth: "2026-12",
       },
       "2026-12-04",
     );
-    await deletePaymentMethod(ctx.db, f.actor, f.mine("Pix Renan"));
+    await deletePaymentMethod(ctx.db, f.actor, f.mine("Pix Leo"));
     expect(
-      await codeOf(
-        deletePaymentMethod(ctx.db, f.actor, f.mine("Crédito Renan")),
-      ),
+      await codeOf(deletePaymentMethod(ctx.db, f.actor, f.mine("Crédito Leo"))),
     ).toBe("last_method");
     expect(PaymentError).toBeDefined();
   });

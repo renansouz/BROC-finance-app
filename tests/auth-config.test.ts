@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAuthEnv } from "@/lib/auth-config";
+import { parseAuthEnv } from "@/core/auth/config";
 
 const ok = {
   BETTER_AUTH_SECRET: "x".repeat(32),
@@ -7,39 +7,39 @@ const ok = {
 };
 
 describe("parseAuthEnv", () => {
-  it("aceita segredo de 32 caracteres e URL válida", () => {
+  it("accepts a 32-char secret and a valid URL", () => {
     expect(parseAuthEnv(ok)).toEqual({
       secret: ok.BETTER_AUTH_SECRET,
       baseURL: "http://localhost:3000",
     });
   });
 
-  it("tira a barra final da URL", () => {
+  it("strips the trailing slash from the URL", () => {
     expect(
       parseAuthEnv({ ...ok, BETTER_AUTH_URL: "http://localhost:3000/" })
         .baseURL,
     ).toBe("http://localhost:3000");
   });
 
-  it("recusa segredo com menos de 32 caracteres", () => {
+  it("rejects a secret shorter than 32 chars", () => {
     expect(() =>
       parseAuthEnv({ ...ok, BETTER_AUTH_SECRET: "x".repeat(31) }),
     ).toThrow();
   });
 
-  it("recusa a falta do segredo", () => {
+  it("rejects a missing secret", () => {
     expect(() =>
       parseAuthEnv({ BETTER_AUTH_URL: ok.BETTER_AUTH_URL }),
     ).toThrow();
   });
 
-  it("recusa URL inválida", () => {
+  it("rejects an invalid URL", () => {
     expect(() =>
       parseAuthEnv({ ...ok, BETTER_AUTH_URL: "isto-nao-e-url" }),
     ).toThrow();
   });
 
-  it("e-mail só liga com a chave e o remetente juntos", () => {
+  it("email is on only with both the key and the sender", () => {
     expect(parseAuthEnv(ok).mail).toBeUndefined();
     expect(
       parseAuthEnv({

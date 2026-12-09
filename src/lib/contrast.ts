@@ -14,8 +14,7 @@ function luminance(hex: string): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
-// Razão de contraste do WCAG: de 1 (iguais) a 21 (preto sobre branco).
-// Texto comum precisa de 4,5 ou mais.
+// WCAG contrast ratio, 1 to 21. Body text needs 4.5 or more.
 export function contrastRatio(a: string, b: string): number {
   const x = luminance(a);
   const y = luminance(b);

@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
-import { signOutAction } from "@/app/actions";
-import { LanguageSwitch } from "@/components/language-switch";
-import { LinkCard } from "@/components/link-card";
-import { Notice } from "@/components/notice";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { ThemePicker } from "@/components/theme-picker";
-import { pageMeta } from "@/i18n/meta";
-import { getLocale, getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
-import { currentStep, requireUser } from "@/lib/session";
+import { signOutAction } from "@/core/actions";
+import { currentStep, requireUser } from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getLocale, getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { LanguageSwitch } from "@/ui/language-switch";
+import { LinkCard } from "@/ui/link-card";
+import { Notice } from "@/ui/notice";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
+import { ThemePicker } from "@/ui/theme-picker";
 import { ProfileForm } from "./form";
 
 export const generateMetadata = () => pageMeta((m) => m.account.metaTitle);
@@ -29,11 +29,11 @@ async function Content({
   const user = await requireUser();
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
-  const { salvo } = await searchParams;
+  const { saved } = await searchParams;
   return (
     <>
       <PageTitle title={m.account.title} />
-      {salvo ? <Notice params={["salvo"]}>{m.account.saved}</Notice> : null}
+      {saved ? <Notice params={["saved"]}>{m.account.saved}</Notice> : null}
       <ProfileForm
         name={user.name}
         image={user.image}

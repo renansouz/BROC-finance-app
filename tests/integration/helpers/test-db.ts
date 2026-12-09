@@ -1,9 +1,9 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
-import * as schema from "../../../src/db/schema";
+import * as schema from "@/core/db/schema";
 
-// Banco de teste separado: recriado do zero a cada execução. O broc_dev nunca é tocado.
+// Separate test DB, recreated on every run. broc_dev is never touched.
 export const TEST_DATABASE = "broc_test";
 
 function clientConfig(database: string): pg.ClientConfig {
@@ -28,11 +28,11 @@ export async function resetTestDatabase() {
   }
   const pool = new pg.Pool(clientConfig(TEST_DATABASE));
   const db = drizzle({ client: pool, schema });
-  await migrate(db, { migrationsFolder: "src/db/migrations" });
+  await migrate(db, { migrationsFolder: "src/core/db/migrations" });
   return { pool, db };
 }
 
-// Cria um usuário de login mínimo. members.user_id aponta para auth.user (F2-09).
+// Minimal login user. members.user_id points to auth.user.
 export async function addAuthUser(
   db: NodePgDatabase<typeof schema>,
   id: string,

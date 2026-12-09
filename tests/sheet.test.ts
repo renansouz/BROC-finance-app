@@ -7,7 +7,7 @@ import {
   SHEET_HEADER,
   SHEET_HEADER_WITH_INSTALLMENTS,
   SHEET_MAX_ROWS,
-} from "@/domain/imports/sheet";
+} from "@/modules/finance/imports/sheet";
 
 const H = SHEET_HEADER.join(";");
 const ok = (text: string) => {
@@ -16,13 +16,13 @@ const ok = (text: string) => {
   return r.rows;
 };
 
-describe("readSheet: o padrão do BROC", () => {
-  it("o cabeçalho é Data;Categoria;Pessoa;Descrição;Valor;Meio", () => {
+describe("readSheet: the BROC format", () => {
+  it("the header is Data;Categoria;Pessoa;Descrição;Valor;Meio", () => {
     expect(H).toBe("Data;Categoria;Pessoa;Descrição;Valor;Meio");
   });
 
-  it("lê linhas com ponto e vírgula, com e sem BOM e com CRLF", () => {
-    const text = `﻿${H}\r\n05/12/2026;Alimentação;Nós;Mercado;120,50;Pix Renan\r\n`;
+  it("reads semicolon rows, with and without BOM and with CRLF", () => {
+    const text = `﻿${H}\r\n05/12/2026;Alimentação;Nós;Mercado;120,50;Pix Leo\r\n`;
     expect(ok(text)).toEqual([
       {
         line: 2,
@@ -31,21 +31,21 @@ describe("readSheet: o padrão do BROC", () => {
         person: "Nós",
         description: "Mercado",
         amount: "120,50",
-        method: "Pix Renan",
+        method: "Pix Leo",
       },
     ]);
   });
 
-  it("aceita vírgula como separador (planilha exportada do Google)", () => {
-    const text = `${H.replaceAll(";", ",")}\n05/12/2026,Moradia,Nós,"Aluguel, dezembro","1.500,00",Pix Renan`;
+  it("accepts comma as separator (Google Sheets export)", () => {
+    const text = `${H.replaceAll(";", ",")}\n05/12/2026,Moradia,Nós,"Aluguel, dezembro","1.500,00",Pix Leo`;
     expect(ok(text)[0]).toMatchObject({
       description: "Aluguel, dezembro",
       amount: "1.500,00",
     });
   });
 
-  it("aspas duplas dentro do campo e linhas em branco", () => {
-    const text = `${H}\n\n05/12/2026;Lazer;Nós;"Pizza ""da casa""";50,00;Pix Renan\n\n`;
+  it("double quotes inside a field and blank lines", () => {
+    const text = `${H}\n\n05/12/2026;Lazer;Nós;"Pizza ""da casa""";50,00;Pix Leo\n\n`;
     const rows = ok(text);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.description).toBe('Pizza "da casa"');
@@ -76,7 +76,7 @@ describe("readSheet: o padrão do BROC", () => {
     expect(readSheet(text)).toEqual({ ok: false, error });
   });
 
-  it("recusa linha com número de colunas errado, apontando a linha", () => {
+  it("rejects a row with the wrong column count, pointing at the row", () => {
     expect(readSheet(`${H}\n05/12/2026;Lazer;Nós;Cinema;50,00`)).toEqual({
       ok: false,
       error: "columns",
@@ -84,7 +84,7 @@ describe("readSheet: o padrão do BROC", () => {
     });
   });
 
-  it("recusa aspas que não fecham", () => {
+  it("rejects unclosed quotes", () => {
     expect(readSheet(`${H}\n05/12/2026;Lazer;Nós;"Cinema;50,00;Pix`)).toEqual({
       ok: false,
       error: "quote",
@@ -92,9 +92,9 @@ describe("readSheet: o padrão do BROC", () => {
     });
   });
 
-  it("recusa arquivo com linhas demais", () => {
+  it("rejects a file with too many rows", () => {
     const body = Array(SHEET_MAX_ROWS + 1)
-      .fill("05/12/2026;Lazer;Nós;x;1,00;Pix Renan")
+      .fill("05/12/2026;Lazer;Nós;x;1,00;Pix Leo")
       .join("\n");
     expect(readSheet(`${H}\n${body}`)).toEqual({
       ok: false,
@@ -105,18 +105,18 @@ describe("readSheet: o padrão do BROC", () => {
 
 const ctx = {
   family: true,
-  me: "m-renan",
+  me: "m-leo",
   categories: new Map([
     ["alimentacao", "c-food"],
     ["lazer", "c-fun"],
   ]),
   people: new Map([
-    ["renan", "m-renan"],
-    ["nicole", "m-nicole"],
+    ["leo", "m-leo"],
+    ["ana", "m-ana"],
   ]),
   methods: new Map([
-    ["pix renan", "i-pix"],
-    ["vr renan", "i-vr"],
+    ["pix leo", "i-pix"],
+    ["vr leo", "i-vr"],
   ]),
 };
 const row = (over: Partial<RawRow> = {}): RawRow => ({
@@ -126,12 +126,12 @@ const row = (over: Partial<RawRow> = {}): RawRow => ({
   person: "Nós",
   description: "Mercado",
   amount: "120,50",
-  method: "Pix Renan",
+  method: "Pix Leo",
   ...over,
 });
 
-describe("checkRows: cada linha confere com a casa", () => {
-  it("converte data, valor, categoria, pessoa e meio", () => {
+describe("checkRows: each row is checked against the household", () => {
+  it("converts date, amount, category, person and method", () => {
     const r = checkRows([row()], ctx);
     expect(r).toEqual({
       ok: true,
@@ -150,9 +150,9 @@ describe("checkRows: cada linha confere com a casa", () => {
     });
   });
 
-  it("aceita data AAAA-MM-DD, categoria sem acento/maiúscula e a própria pessoa como 'me'", () => {
+  it("accepts YYYY-MM-DD, category without accents or case, and the importer as 'me'", () => {
     const r = checkRows(
-      [row({ date: "2026-12-05", category: " ALIMENTACAO ", person: "renan" })],
+      [row({ date: "2026-12-05", category: " ALIMENTACAO ", person: "leo" })],
       ctx,
     );
     expect(r).toMatchObject({
@@ -161,9 +161,9 @@ describe("checkRows: cada linha confere com a casa", () => {
     });
   });
 
-  it("outra pessoa da casa vira o id dela", () => {
-    const r = checkRows([row({ person: "Nicole" })], ctx);
-    expect(r).toMatchObject({ ok: true, items: [{ belongsTo: "m-nicole" }] });
+  it("another household member becomes their id", () => {
+    const r = checkRows([row({ person: "Ana" })], ctx);
+    expect(r).toMatchObject({ ok: true, items: [{ belongsTo: "m-ana" }] });
   });
 
   it.each([
@@ -183,7 +183,7 @@ describe("checkRows: cada linha confere com a casa", () => {
     expect(field).toBe(f);
   });
 
-  it("guarda o texto digitado de categoria, pessoa e meio que não foram achados", () => {
+  it("keeps the typed category, person and method that weren't found", () => {
     const r = checkRows(
       [row({ category: "Inventada", person: "Fulano", method: "Crédito" })],
       ctx,
@@ -198,12 +198,12 @@ describe("checkRows: cada linha confere com a casa", () => {
     });
   });
 
-  it("'Nós' só vale em casa de família", () => {
+  it("'Nós' only works in a family household", () => {
     const r = checkRows([row()], { ...ctx, family: false });
     expect(r).toMatchObject({ ok: false, errors: [{ field: "person" }] });
   });
 
-  it("junta os erros de todas as linhas, não só o primeiro", () => {
+  it("collects errors from every row, not just the first", () => {
     const r = checkRows(
       [
         row({ line: 2, date: "x" }),
@@ -222,23 +222,23 @@ describe("checkRows: cada linha confere com a casa", () => {
   });
 });
 
-describe("groupRowErrors: o mesmo problema em muitas linhas vira um aviso só", () => {
-  it("agrupa por campo e texto, com a contagem e a primeira linha", () => {
+describe("groupRowErrors: the same issue on many rows becomes one warning", () => {
+  it("groups by field and text, with the count and the first row", () => {
     const g = groupRowErrors([
       { line: 2, field: "method", value: "Crédito" },
       { line: 3, field: "method", value: "Crédito" },
       { line: 4, field: "method", value: "Pix" },
-      { line: 5, field: "person", value: "Renan" },
+      { line: 5, field: "person", value: "Leo" },
       { line: 9, field: "method", value: "Crédito" },
     ]);
     expect(g).toEqual([
       { field: "method", value: "Crédito", count: 3, line: 2 },
       { field: "method", value: "Pix", count: 1, line: 4 },
-      { field: "person", value: "Renan", count: 1, line: 5 },
+      { field: "person", value: "Leo", count: 1, line: 5 },
     ]);
   });
 
-  it("erros sem texto (data, valor, descrição) continuam um por linha", () => {
+  it("errors without text (date, amount, description) stay one per row", () => {
     const g = groupRowErrors([
       { line: 2, field: "date" },
       { line: 3, field: "date" },
@@ -250,23 +250,23 @@ describe("groupRowErrors: o mesmo problema em muitas linhas vira um aviso só", 
   });
 });
 
-describe("coluna opcional Tipo: Comum ou Fixa", () => {
+describe("optional Tipo column: Comum or Fixa", () => {
   const H7 = `${H};Tipo`;
 
-  it("o cabeçalho com Tipo no fim é aceito e a coluna vai para cada linha", () => {
+  it("a header with Tipo at the end is accepted and the column goes to each row", () => {
     const rows = ok(
-      `${H7}\n05/12/2026;Moradia;Nós;Aluguel;1.500,00;Pix Renan;Fixa\n06/12/2026;Lazer;Nós;Cinema;45,00;Pix Renan;Comum`,
+      `${H7}\n05/12/2026;Moradia;Nós;Aluguel;1.500,00;Pix Leo;Fixa\n06/12/2026;Lazer;Nós;Cinema;45,00;Pix Leo;Comum`,
     );
     expect(rows.map((r) => r.kind)).toEqual(["Fixa", "Comum"]);
   });
 
-  it("sem a coluna (o padrão antigo) continua valendo e conta como Comum", () => {
+  it("without the column (old format) it still works and counts as Comum", () => {
     const r = checkRows([row()], ctx);
     expect(r).toMatchObject({ ok: true, items: [{ line: 2 }] });
     if (r.ok) expect(r.items[0]?.fixed).toBeUndefined();
   });
 
-  it("Fixa marca o item como conta fixa; vazio e Comum não", () => {
+  it("Fixa marks the item as a bill; empty and Comum don't", () => {
     const r = checkRows(
       [
         row({ line: 2, kind: "Fixa" }),
@@ -286,7 +286,7 @@ describe("coluna opcional Tipo: Comum ou Fixa", () => {
       ]);
   });
 
-  it("recusa tipo que não é Comum nem Fixa", () => {
+  it("rejects a type that isn't Comum or Fixa", () => {
     const r = checkRows([row({ kind: "Mensal" })], ctx);
     expect(r).toMatchObject({
       ok: false,
@@ -294,9 +294,9 @@ describe("coluna opcional Tipo: Comum ou Fixa", () => {
     });
   });
 
-  it("conta fixa precisa de descrição (é o nome da conta) com até 60 letras", () => {
-    const sem = checkRows([row({ kind: "Fixa", description: "" })], ctx);
-    expect(sem).toMatchObject({
+  it("a bill needs a description (the bill name) up to 60 chars", () => {
+    const empty = checkRows([row({ kind: "Fixa", description: "" })], ctx);
+    expect(empty).toMatchObject({
       ok: false,
       errors: [{ field: "description" }],
     });
@@ -311,36 +311,36 @@ describe("coluna opcional Tipo: Comum ou Fixa", () => {
   });
 });
 
-describe("coluna opcional Parcelas", () => {
+describe("optional Parcelas column", () => {
   const HI = SHEET_HEADER_WITH_INSTALLMENTS.join(";");
   const credit = {
     ...ctx,
     creditMethods: new Set(["i-card"]),
-    methods: new Map([...ctx.methods, ["cartao renan", "i-card"]]),
+    methods: new Map([...ctx.methods, ["cartao leo", "i-card"]]),
   };
 
-  it("o cabeçalho com Parcelas é Tipo e Parcelas no fim", () => {
+  it("the header with Parcelas has Tipo and Parcelas at the end", () => {
     expect(HI).toBe("Data;Categoria;Pessoa;Descrição;Valor;Meio;Tipo;Parcelas");
-    const r = ok(`${HI}\n05/12/2026;Lazer;Nós;TV;900,00;Cartão Renan;Comum;3`);
+    const r = ok(`${HI}\n05/12/2026;Lazer;Nós;TV;900,00;Cartão Leo;Comum;3`);
     expect(r[0]).toMatchObject({ kind: "Comum", installments: "3" });
   });
 
-  it("parcelas no cartão de crédito entram; vazio e 1 são à vista", () => {
+  it("credit card installments come through; empty and 1 are paid in full", () => {
     const r = checkRows(
       [
-        row({ method: "Cartão Renan", installments: "3" }),
-        row({ line: 3, method: "Cartão Renan", installments: "" }),
-        row({ line: 4, method: "Pix Renan", installments: "1" }),
+        row({ method: "Cartão Leo", installments: "3" }),
+        row({ line: 3, method: "Cartão Leo", installments: "" }),
+        row({ line: 4, method: "Pix Leo", installments: "1" }),
       ],
       credit,
     );
     expect(r.ok && r.items.map((i) => i.installments)).toEqual([3, 1, 1]);
   });
 
-  it("recusa parcelas fora de 1 a 60, não inteiras ou em meio que não é crédito", () => {
+  it("rejects installments outside 1 to 60, non-integers or on a non-credit method", () => {
     for (const installments of ["0", "61", "2,5", "x"]) {
       const r = checkRows(
-        [row({ method: "Cartão Renan", installments })],
+        [row({ method: "Cartão Leo", installments })],
         credit,
       );
       expect(r).toEqual({
@@ -349,7 +349,7 @@ describe("coluna opcional Parcelas", () => {
       });
     }
     const pix = checkRows(
-      [row({ method: "Pix Renan", installments: "2" })],
+      [row({ method: "Pix Leo", installments: "2" })],
       credit,
     );
     expect(pix.ok).toBe(false);

@@ -1,105 +1,79 @@
-# BROC. finance
+# BROC.
 
-A mobile-first web app for logging everyday spending in a few taps and understanding, at the end of the month, where the money went. It works for one person or for a household that shares expenses, in Portuguese and English, and installs on the phone's home screen as a PWA.
+Money, food and training in one place. BROC is a mobile-first web app that installs on your phone, works in Portuguese and English, and is built for one person or a whole household.
 
-This README is about how it is built and why.
+| Module        | What it does                                                                                                               | Status         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| **Finance**   | log spending in a few taps, cards and installments, fixed bills, expected income, VR/VA, month summary, spreadsheet import | live           |
+| **Training**  | routines, sets and reps prefilled from last time, swaps mid-session, progression                                           | in development |
+| **Nutrition** | food log with Brazilian portions, targets that adapt to your real data                                                     | in development |
+| **Planner**   | one review across money, food and training                                                                                 | planned        |
+
+Live at [broc-bice.vercel.app](https://broc-bice.vercel.app).
+
+## Using BROC
+
+1. Create an account with email or Google.
+2. Choose solo or household. In a household, each person has their own login and invites the others by link.
+3. Add the ways you pay (Pix, debit, each credit card with its closing and due days, VR).
+4. Log an expense: amount, category, how you paid. That's it.
+5. Open **Resumo** at the end of the month to see where the money went and whether it's going to be enough.
+
+Already keep a spreadsheet? **Importar** takes a CSV in BROC's format, checks every row before saving, and can be undone in one tap.
+
+Your data is yours: **Minha conta** has "Download my data" and "Delete my account". Deleting is real, not a flag.
 
 ## Stack
 
-| Layer      | Choice                                                                                |
-| ---------- | ------------------------------------------------------------------------------------- |
-| App        | Next.js 16 (App Router, Cache Components, Partial Prerendering), React 19, TypeScript |
-| Styling    | Tailwind CSS 4 with design tokens as CSS variables (light and dark)                   |
-| Data       | PostgreSQL 16, Drizzle ORM and drizzle-kit migrations                                 |
-| Auth       | Better Auth (email and password, optional Google), sessions stored in Postgres        |
-| Validation | Zod at every boundary (forms, env, imports)                                           |
-| Quality    | Vitest, fast-check, Biome, `tsc --noEmit`, GitHub Actions                             |
+| Layer      | Choice                                                          |
+| ---------- | --------------------------------------------------------------- |
+| App        | Next.js 16 (App Router, Cache Components), React 19, TypeScript |
+| Styling    | Tailwind CSS 4, design tokens as CSS variables                  |
+| Data       | PostgreSQL 16 (Neon in production), Drizzle ORM and migrations  |
+| Auth       | Better Auth (email and password, Google)                        |
+| Validation | Zod at every boundary                                           |
+| Quality    | Vitest, fast-check, Biome, `tsc`, GitHub Actions                |
+| Hosting    | Vercel (São Paulo) and Neon (São Paulo)                         |
 
-## Architecture
-
-It is a modular monolith: one Next.js deployment, with the business rules kept out of the UI.
+## Project layout
 
 ```
 src/
-  app/          routes, layouts and server actions (the HTTP edge)
-  components/   presentational and client components; landing/ holds the marketing page
-  domain/       business rules, one folder per concept (ledger, credit, bills, invites, ...)
-  db/           Drizzle schema, migrations and the transaction helpers
-  i18n/         typed message catalogs and locale resolution
-  lib/          small pure utilities (money, dates, forms, ids, theme)
-tests/          unit tests; tests/integration runs against a real Postgres
+  app/        routes
+  core/       auth, database, i18n, account, households, invites
+  modules/    finance, training, nutrition, planner
+  ai/         every LLM call
+  marketing/  landing and privacy policy
+  ui/         shared components and tokens
+  lib/        pure helpers
+tests/        unit tests; tests/integration runs on Postgres
+docs/         architecture, security, AI, module specs, runbooks
 ```
 
-Requests flow in one direction: a route or server action parses input with Zod, resolves the current user and household, and calls a function in `src/domain`. Domain functions take the database handle as a parameter, so tests pass a disposable database and production passes the pooled one. Server actions return error codes, never strings; the UI maps codes to the active language.
+Details in [docs/architecture.md](docs/architecture.md).
 
-## Data model and multi-tenancy
+## How it's built
 
-Every financial row belongs to a household (`workspace`). Isolation is enforced by the database, not by remembering to add a `WHERE` clause:
+- **Isolation in the database.** Household data is protected by forced Row-Level Security, so a missing filter can't leak another household's money. Integration tests try to cross that line on every table.
+- **Money as integers.** Minor units with an explicit currency, no floats anywhere on the money path.
+- **Audit trail.** A Postgres trigger records every change with who made it. The log is insert-only.
+- **Idempotent writes.** A double tap or a retried request never logs the same purchase twice.
+- **Real database in tests.** Each integration suite creates a fresh Postgres database and runs every migration. No mocked data layer.
+- **Typed i18n.** The English catalog is typed against the Portuguese one, and a test checks they match.
+- **Accessible by default.** Visible labels, announced errors, 48 px touch targets, contrast checked in tests, and `prefers-reduced-motion` respected everywhere.
 
-- The app runs queries as a dedicated `broc_app` role with **forced Row-Level Security** on every household table.
-- `withWorkspace(db, workspaceId, fn)` opens a transaction, switches to that role and sets `app.workspace_id` with `set_config(..., true)`, so the setting dies with the transaction and cannot leak through the connection pool.
-- With no household set, the role sees zero rows. Integration tests assert cross-household reads and writes fail.
-- Foreign keys between household tables are **composite** (`workspace_id`, `id`), so a row can never point at another household's data even if an id is guessed.
-- Auth tables live in a separate `auth` schema that `broc_app` cannot read. Password hashes and session tokens never share a query with household data.
-
-Other rules the schema encodes:
-
-- **Money is stored as integer minor units** (cents) with an explicit currency. No floats anywhere on the money path; formatting goes through `Intl` with exact decimal strings.
-- **Soft delete** with `deleted_at` for user-facing records, so undo and audit remain possible.
-- **Audit log**: a Postgres trigger records every insert, update and delete on financial tables, together with the member who acted (`app.member_id`), inside the same transaction.
-- **UUID v7** primary keys, generated in the app: sortable by time without exposing a counter.
-- Credit cards are modelled as statements and installments. A purchase in ten installments creates its schedule once; each installment lands on the right statement from the card's closing and due days. Refunds reverse the uncharged installments and credit what was already billed.
-- Idempotency keys on expense creation, so a double tap or a retried request does not log the same purchase twice.
-
-Migrations are generated by drizzle-kit and reviewed by hand; RLS policies, roles and triggers are written as SQL in the migration files.
-
-## Backend practices
-
-- **Test-first for domain code.** Each rule starts as a failing test, and important tests are checked by mutation: the rule is broken on purpose and the test must catch it.
-- **Real database in integration tests.** Each suite creates a fresh Postgres database, runs every migration and exercises RLS, triggers and constraints as they run in production. No mocks of the data layer.
-- **Property-based tests** (fast-check) for money parsing and formatting, and for date arithmetic around month boundaries.
-- **Validated configuration.** Environment variables are parsed with Zod at first use, not at import, so builds do not need secrets and a bad deploy fails loudly.
-- **Logs carry error types, never personal data.** No emails, amounts or tokens are written to logs.
-- **Rate limiting and safe redirects** on auth endpoints; post-login redirects are restricted to internal paths.
-
-## Frontend
-
-- **Mobile first.** Every screen is designed for a 320 px wide phone first and checked at 320, 375 and 430 px, then on desktop. Touch targets are at least 44 px and inputs use 16 px text so iOS does not zoom.
-- **Server Components by default.** Data is read on the server inside `Suspense` boundaries; static shells are prerendered and dynamic parts stream in. Client components are small and leaf-level (forms, toggles, animations).
-- **Composable UI.** Screens are built from a small set of components (`PageShell`, `FormShell`, `PageTitle`, `Notice`, `LinkCard`, `Field`, `Button`) instead of repeated markup.
-- **Typed i18n.** Messages live in `src/i18n/messages`. The English catalog is typed against the Portuguese one, so a missing key fails the build, and a test checks both catalogs have the same paths and placeholders. Language is per person (stored on the user and in a cookie); money and date formats follow the household.
-- **Accessibility.** Labels are always visible, errors are announced (`role="alert"`) and scrolled into view after a failed submit, focus styles are visible, colours are contrast-checked in tests, and every animation respects `prefers-reduced-motion`.
-- **Themes.** Light by default, with dark and "match device". The choice is applied by an inline script in `<head>` before first paint, so there is no flash.
-- **PWA.** Web manifest, maskable icons and an install hint after a few visits. On iPhone the app is added from Safari's share menu.
-
-### Landing page
-
-`/` (Portuguese) and `/en` (English) are prerendered. The phone mockups are real React components that reuse the app's tokens and copy, so they stay accurate when the app changes and are translated with it. Motion uses CSS scroll-driven animations where supported, an `IntersectionObserver` fallback elsewhere, and nothing for users who ask for reduced motion. Each page ships its own metadata, `hreflang` alternates, Open Graph images, a sitemap and JSON-LD (`WebApplication` and `FAQPage`).
-
-## Security and privacy
-
-- No bank connections and no bank credentials, by design.
-- Passwords need at least 10 characters and are hashed by Better Auth. Changing them is not possible without an email channel, which the current deployment does not have; this is stated at sign-up.
-- Household data is isolated in the database (see above) and every change is audited.
-- Uploaded spreadsheets are parsed in memory, validated row by row and imported in one batch that can be undone.
-- A privacy policy lives at `/privacidade` and `/en/privacy` (LGPD): what is stored, why, who sees it, the hosting providers, cookies and retention. It is linked from the landing footer and from sign-up.
-- My account has "Download my data" (JSON of the whole home) and "Delete my account". Deleting erases for real: if nobody else in the home has a login the whole home goes (all tables and the audit log); otherwise the person is detached and anonymized and their trace in the audit log is removed. The audit log is insert-only except inside that transaction (migration 0018). It runs on the owner connection, the only one allowed to delete.
-- Password recovery by email works only when `RESEND_API_KEY` and `MAIL_FROM` are set (the sender needs a domain verified in Resend). Without them the "Forgot password" link is hidden.
-- The spreadsheet import accepts optional `Tipo` and `Parcelas` columns (installments, credit card only).
-- No analytics or tracking scripts. The only cookies are the session and the language choice; the theme lives in `localStorage`.
-- Access, export and deletion requests are handled by hand through the contact on that page, within 15 days. There is no self-service flow yet, and building one has to respect the append-only audit log (`broc_app` has no `DELETE` on it).
-- Security headers on every response (no sniffing, no framing, strict referrer, HSTS), `no-referrer` on invite links, and invite tokens stored only as hashes.
+The finance rules are in [docs/finance/rules.md](docs/finance/rules.md) and security in [docs/security.md](docs/security.md).
 
 ## Running locally
 
 Requirements: Node 24, pnpm and Docker.
 
 ```bash
-cp .env.example .env          # then change the local password and secret
-docker compose up -d          # Postgres 16 on 127.0.0.1:5432
+cp .env.example .env      # set a local password and secret
+docker compose up -d      # Postgres 16 on 127.0.0.1:5432
 pnpm install
 pnpm db:migrate
-pnpm dev                      # http://localhost:3000
+pnpm dev                  # http://localhost:3000
 ```
 
 Reset the local database:
@@ -114,25 +88,17 @@ docker compose down -v && docker compose up -d && pnpm db:migrate
 pnpm lint        # Biome
 pnpm typecheck   # route types + tsc
 pnpm test        # unit tests
-pnpm test:db     # integration tests on Postgres (needs Docker)
+pnpm test:db     # integration tests on Postgres
 pnpm check       # all of the above
 pnpm build
 ```
 
-CI runs lint, type checks, unit tests and the build on every push, and the integration suite against a Postgres service container.
+CI runs all of them on every push to `main` and `platform` and on every pull request.
 
-## Deployment
+## Deploying
 
-Production runs on Vercel (functions in `gru1`, São Paulo) with Postgres on Neon in `aws-sa-east-1`, so the app and the database sit in the same region.
+See [docs/runbooks/deploy.md](docs/runbooks/deploy.md). In short: run new migrations against the direct database URL first, then deploy.
 
-- The app reads `DATABASE_URL` (Neon's pooled connection string) plus `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `NEXT_PUBLIC_SITE_URL`.
-- Migrations run from a developer machine against Neon's direct connection string: `DATABASE_URL="<direct url>" pnpm db:migrate`.
-- On a managed Postgres the database owner is not a superuser. Migration `0016` grants the owner `SET` on `broc_app`, and an integration test reproduces that setup (a non-superuser owner with `CREATEROLE`) to prove RLS still applies.
+## Privacy
 
-## Decisions worth knowing
-
-- **Postgres RLS over application-level filtering.** A forgotten filter in a single query would expose another household's money. With forced RLS the database refuses, and the tests prove it.
-- **A monolith over services.** One team, one deploy and transactional consistency matter more here than independent scaling.
-- **Manual logging over bank sync.** It keeps BROC free of bank credentials and third-party aggregators, and the act of logging is what builds awareness of spending.
-- **Server actions over a public REST API.** There is one client, the web app. Actions are typed end to end and keep validation on the server.
-- **No email service yet.** Without a domain of our own, transactional email cannot be authenticated reliably. Features that depend on email wait for it.
+No bank connections and no bank passwords, ever. No analytics or tracking scripts. The full policy is at `/privacidade` and `/en/privacy`.

@@ -1,5 +1,4 @@
-// Ícones do app instalado: o mascote sobre o creme da marca (public/icons). O
-// "maskable" tem mais margem, porque o Android recorta em círculo ou gota.
+// Maskable icons get extra padding because Android crops them.
 export const ICON_SIZES = [192, 512] as const;
 
 export const iconUrl = (size: number, maskable = false) =>

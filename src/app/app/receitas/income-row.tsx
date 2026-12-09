@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import type { FormState } from "@/core/action-kit";
+import type { Messages } from "@/core/i18n";
 import {
-  type FormState,
   incomeStateAction,
   receiveIncomeAction,
-} from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
+} from "@/modules/finance/actions";
+import { Button } from "@/ui/button";
+import { FormMessage } from "@/ui/form-message";
 
 type Props = {
   id: string;
@@ -28,7 +28,6 @@ type Props = {
 const link =
   "min-h-11 rounded-full text-sm font-semibold underline-offset-4 focus-visible:outline-3 focus-visible:outline-brand-leaf";
 
-// Uma receita de um mês: marcar "recebi" (valor e data reais), pular ou desfazer.
 export function IncomeRow(p: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     receiveIncomeAction,

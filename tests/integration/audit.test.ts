@@ -5,15 +5,15 @@ import {
   authUsers,
   financialAccounts,
   transactions,
-} from "@/db/schema";
-import { withWorkspace } from "@/db/with-workspace";
-import { createHouse } from "@/domain/households/service";
+} from "@/core/db/schema";
+import { withWorkspace } from "@/core/db/with-workspace";
+import { createHouse } from "@/core/households/service";
+import { newId } from "@/lib/ids";
 import {
   type Actor,
   createTransaction,
   createTransfer,
-} from "@/domain/ledger/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/ledger/service";
 import { resetTestDatabase } from "./helpers/test-db";
 
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -57,7 +57,7 @@ function history(ws: string, table: string, rowId: string) {
 
 const data = (v: unknown) => v as Record<string, unknown>;
 
-describe("auditoria (F2-20)", () => {
+describe("audit", () => {
   let a: House;
   let b: House;
   let account: string;
@@ -85,7 +85,7 @@ describe("auditoria (F2-20)", () => {
     await ctx.pool.end();
   });
 
-  it("criar a casa grava o membro dono no histórico", async () => {
+  it("creating a household logs the owner member", async () => {
     const rows = await history(a.workspaceId, "members", a.memberId);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.operation).toBe("INSERT");
@@ -96,7 +96,7 @@ describe("auditoria (F2-20)", () => {
     });
   });
 
-  it("criar a conta grava INSERT sem dados antigos", async () => {
+  it("creating an account logs an INSERT with no old data", async () => {
     const rows = await history(a.workspaceId, "financial_accounts", account);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.operation).toBe("INSERT");
@@ -104,7 +104,7 @@ describe("auditoria (F2-20)", () => {
     expect(data(rows[0]?.newData)).toMatchObject({ name: "Corrente" });
   });
 
-  it("criar o lançamento grava o valor e quem registrou", async () => {
+  it("creating an entry logs the amount and who recorded it", async () => {
     const rows = await history(a.workspaceId, "transactions", txId);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.operation).toBe("INSERT");
@@ -114,7 +114,7 @@ describe("auditoria (F2-20)", () => {
     });
   });
 
-  it("alterar o lançamento grava o antes e o depois", async () => {
+  it("updating an entry logs before and after", async () => {
     await withWorkspace(ctx.db, a.workspaceId, async (tx) => {
       await tx
         .update(transactions)
@@ -127,7 +127,7 @@ describe("auditoria (F2-20)", () => {
     expect(data(rows[1]?.newData).description).toBe("mercado");
   });
 
-  it("a exclusão lógica aparece como UPDATE do deleted_at", async () => {
+  it("a soft delete shows up as an UPDATE of deleted_at", async () => {
     await withWorkspace(ctx.db, a.workspaceId, async (tx) => {
       await tx
         .update(transactions)
@@ -141,7 +141,7 @@ describe("auditoria (F2-20)", () => {
     expect(data(last?.newData).deleted_at).not.toBeNull();
   });
 
-  it("a transferência grava INSERT", async () => {
+  it("a transfer logs an INSERT", async () => {
     const t = await withWorkspace(ctx.db, a.workspaceId, (tx) =>
       createTransfer(tx, actor(a), {
         fromAccountId: account,
@@ -156,7 +156,7 @@ describe("auditoria (F2-20)", () => {
     expect(data(rows[0]?.newData)).toMatchObject({ amount_minor: 500 });
   });
 
-  it("cada casa só lê o próprio histórico", async () => {
+  it("each household only reads its own history", async () => {
     const rows = await withWorkspace(ctx.db, b.workspaceId, async (tx) =>
       tx.select().from(auditLog),
     );
@@ -165,14 +165,14 @@ describe("auditoria (F2-20)", () => {
     expect(rows.some((r) => r.rowId === txId)).toBe(false);
   });
 
-  it("sem casa definida, nenhum histórico aparece", async () => {
+  it("without a household set, no history shows up", async () => {
     const rows = await withWorkspace(ctx.db, newId(), async (tx) =>
       tx.select().from(auditLog),
     );
     expect(rows).toEqual([]);
   });
 
-  it("o papel do app não altera o histórico", async () => {
+  it("the app role can't update the history", async () => {
     await expect(
       withWorkspace(ctx.db, a.workspaceId, (tx) =>
         tx.execute(sql`update audit_log set table_name = 'x'`),
@@ -180,7 +180,7 @@ describe("auditoria (F2-20)", () => {
     ).rejects.toMatchObject({ cause: { code: FORBIDDEN } });
   });
 
-  it("o papel do app não apaga o histórico", async () => {
+  it("the app role can't delete the history", async () => {
     await expect(
       withWorkspace(ctx.db, a.workspaceId, (tx) =>
         tx.execute(sql`delete from audit_log`),
@@ -188,7 +188,7 @@ describe("auditoria (F2-20)", () => {
     ).rejects.toMatchObject({ cause: { code: FORBIDDEN } });
   });
 
-  it("o papel do app não grava histórico em nome de outra casa", async () => {
+  it("the app role can't write history for another household", async () => {
     await expect(
       withWorkspace(ctx.db, a.workspaceId, async (tx) => {
         await tx.insert(auditLog).values({
@@ -201,7 +201,7 @@ describe("auditoria (F2-20)", () => {
     ).rejects.toMatchObject({ cause: { code: FORBIDDEN } });
   });
 
-  it("nem o dono do banco altera o histórico", async () => {
+  it("not even the DB owner can update the history", async () => {
     await expect(
       ctx.db.execute(sql`update audit_log set table_name = 'x'`),
     ).rejects.toMatchObject({
@@ -209,7 +209,7 @@ describe("auditoria (F2-20)", () => {
     });
   });
 
-  it("nem o dono do banco apaga o histórico", async () => {
+  it("not even the DB owner can delete the history", async () => {
     await expect(
       ctx.db.execute(sql`delete from audit_log`),
     ).rejects.toMatchObject({
@@ -217,7 +217,7 @@ describe("auditoria (F2-20)", () => {
     });
   });
 
-  it("nem o TRUNCATE esvazia o histórico", async () => {
+  it("not even TRUNCATE empties the history", async () => {
     await expect(ctx.db.execute(sql`truncate audit_log`)).rejects.toMatchObject(
       {
         cause: { message: expect.stringContaining("aceita INSERT") },

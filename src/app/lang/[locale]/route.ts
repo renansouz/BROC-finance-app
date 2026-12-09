@@ -1,8 +1,7 @@
 import { cookies } from "next/headers";
-import { LANG_COOKIE, locales } from "@/i18n/config";
+import { LANG_COOKIE, locales } from "@/core/i18n/config";
 
-// A landing escolhe o idioma pelo endereço (/ ou /en). Ao entrar ou criar conta, o
-// app passa a falar o mesmo idioma: grava o cookie e segue para a tela pedida.
+// The landing picks the language from the URL. Signing in or up keeps it by setting the cookie here.
 const DESTINATIONS = ["/cadastrar", "/entrar"] as const;
 const YEAR_SECONDS = 60 * 60 * 24 * 365;
 

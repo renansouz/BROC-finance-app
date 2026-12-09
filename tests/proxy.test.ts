@@ -7,8 +7,8 @@ const req = (path: string, cookie?: string) =>
     headers: cookie ? { cookie } : {},
   });
 
-describe("proxy (checagem otimista; a página confere a sessão de verdade)", () => {
-  it("sem cookie de sessão: manda para /entrar com 307 e guarda o destino", () => {
+describe("proxy (optimistic check; the page checks the real session)", () => {
+  it("no session cookie: 307 to /entrar and keeps the destination", () => {
     const res = proxy(req("/app?x=1"));
     expect(res.status).toBe(307);
     const to = new URL(res.headers.get("location") ?? "");
@@ -16,13 +16,13 @@ describe("proxy (checagem otimista; a página confere a sessão de verdade)", ()
     expect(to.searchParams.get("next")).toBe("/app?x=1");
   });
 
-  it("com cookie de sessão: deixa passar", () => {
+  it("with a session cookie: lets it through", () => {
     const res = proxy(req("/app", "better-auth.session_token=abc.def"));
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("só vigia o app e o começo", () => {
+  it("only guards the app and onboarding", () => {
     expect(config.matcher).toEqual(["/app/:path*", "/comecar/:path*"]);
   });
 });

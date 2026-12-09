@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listPeople,
   renameMember,
-} from "@/domain/households/service";
+} from "@/core/households/service";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
@@ -22,42 +22,40 @@ async function house() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Casa",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const people = () =>
     withWorkspace(ctx.db, workspaceId, (tx) => listPeople(tx));
-  const [renan] = (await people()).filter((p) => p.displayName === "Renan");
-  return { workspaceId, memberId: renan?.memberId as string, people };
+  const [leo] = (await people()).filter((p) => p.displayName === "Leo");
+  return { workspaceId, memberId: leo?.memberId as string, people };
 }
 
-describe("renomear o próprio perfil", () => {
-  it("troca só o nome da própria pessoa", async () => {
+describe("rename your own profile", () => {
+  it("changes only the person's own name", async () => {
     const h = await house();
     await renameMember(
       ctx.db,
       { workspaceId: h.workspaceId, memberId: h.memberId },
-      "Renan Silva",
+      "Leo Silva",
     );
     expect((await h.people()).map((p) => p.displayName).sort()).toEqual([
-      "Nicole",
-      "Renan Silva",
+      "Ana",
+      "Leo Silva",
     ]);
   });
-  it("apara espaços e recusa nome vazio ou longo demais", async () => {
+  it("trims spaces and rejects an empty or too long name", async () => {
     const h = await house();
     const actor = { workspaceId: h.workspaceId, memberId: h.memberId };
-    await renameMember(ctx.db, actor, "  Renan  ");
-    expect((await h.people()).some((p) => p.displayName === "Renan")).toBe(
-      true,
-    );
+    await renameMember(ctx.db, actor, "  Leo  ");
+    expect((await h.people()).some((p) => p.displayName === "Leo")).toBe(true);
     await expect(renameMember(ctx.db, actor, "   ")).rejects.toBeDefined();
     await expect(
       renameMember(ctx.db, actor, "x".repeat(61)),
     ).rejects.toBeDefined();
   });
-  it("não renomeia gente de outra casa", async () => {
+  it("doesn't rename people from another household", async () => {
     const a = await house();
     const b = await house();
     await renameMember(

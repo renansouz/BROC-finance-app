@@ -1,23 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
+import { withWorkspace } from "@/core/db/with-workspace";
+import {
+  addPeople,
+  createFirstHouse,
+  listCategories,
+  listPeople,
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
 import {
   deleteExpense,
   getExpense,
   listMonth,
   recordExpense,
   updateExpense,
-} from "@/domain/expenses/service";
-import {
-  addPeople,
-  createFirstHouse,
-  listCategories,
-  listPeople,
-} from "@/domain/households/service";
+} from "@/modules/finance/expenses/service";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -28,36 +28,36 @@ afterAll(async () => {
   await ctx.pool.end();
 });
 
-// Família com Renan (login) e Nicole (sem login), cada um com os seus meios.
+// Family with Leo (login) and Ana (no login), each with their own methods.
 async function family() {
   const userId = newId();
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família Teste",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
-  const [renan, nicole] = await read((tx) => listPeople(tx));
-  if (!renan || !nicole) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan.memberId, {
+  const [leo, ana] = await read((tx) => listPeople(tx));
+  if (!leo || !ana) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo.memberId, {
     items: [
       { name: "Pix", kind: "pix", payer: "shared" },
-      { name: "VR Renan", kind: "benefit", payer: "me" },
+      { name: "VR Leo", kind: "benefit", payer: "me" },
     ],
   });
-  await createPaymentMethods(ctx.db, workspaceId, nicole.memberId, {
-    items: [{ name: "Pix Nicole", kind: "pix", payer: "me" }],
+  await createPaymentMethods(ctx.db, workspaceId, ana.memberId, {
+    items: [{ name: "Pix Ana", kind: "pix", payer: "me" }],
   });
   const methods = await read((tx) => listPaymentMethods(tx));
   const cats = await read((tx) => listCategories(tx));
   const method = (name: string) =>
     methods.find((m) => m.name === name)?.instrumentId ?? "";
   const cat = (key: string) => cats.find((c) => c.systemKey === key)?.id ?? "";
-  const actor = { workspaceId, memberId: renan.memberId };
-  return { workspaceId, renan, nicole, actor, method, cat, read };
+  const actor = { workspaceId, memberId: leo.memberId };
+  return { workspaceId, leo, ana, actor, method, cat, read };
 }
 
 const base = (f: Awaited<ReturnType<typeof family>>) => ({
@@ -69,8 +69,8 @@ const base = (f: Awaited<ReturnType<typeof family>>) => ({
   key: newId(),
 });
 
-describe("anotar gasto (E3)", () => {
-  it("grava e aparece na lista do mês com o total", async () => {
+describe("record an expense", () => {
+  it("saves and shows up in the month list with the total", async () => {
     const f = await family();
     await recordExpense(ctx.db, f.actor, {
       ...base(f),
@@ -90,37 +90,37 @@ describe("anotar gasto (E3)", () => {
     });
   });
 
-  it("de quem é pode ser a outra pessoa da família, mesmo sem login", async () => {
+  it("belongs-to can be the other family member, even without a login", async () => {
     const f = await family();
     await recordExpense(ctx.db, f.actor, {
       ...base(f),
-      belongsTo: f.nicole.memberId,
+      belongsTo: f.ana.memberId,
     });
     const [item] = (await f.read((tx) => listMonth(tx, "2026-12"))).items;
     expect(item).toMatchObject({
       ownership: "individual",
-      ownerName: "Nicole",
+      ownerName: "Ana",
     });
   });
 
-  it("'meu' vira individual da pessoa que anotou", async () => {
+  it("'me' becomes personal to whoever recorded it", async () => {
     const f = await family();
     await recordExpense(ctx.db, f.actor, { ...base(f), belongsTo: "me" });
     const [item] = (await f.read((tx) => listMonth(tx, "2026-12"))).items;
-    expect(item).toMatchObject({ ownership: "individual", ownerName: "Renan" });
+    expect(item).toMatchObject({ ownership: "individual", ownerName: "Leo" });
   });
 
-  it("não deixa usar o meio de pagamento de outra pessoa", async () => {
+  it("can't use someone else's payment method", async () => {
     const f = await family();
     await expect(
       recordExpense(ctx.db, f.actor, {
         ...base(f),
-        instrumentId: f.method("Pix Nicole"),
+        instrumentId: f.method("Pix Ana"),
       }),
     ).rejects.toThrow("instrument_not_yours");
   });
 
-  it("clique duplo (mesma chave) grava uma vez só", async () => {
+  it("double click (same key) saves once", async () => {
     const f = await family();
     const input = base(f);
     const [a, b] = await Promise.all([
@@ -134,32 +134,32 @@ describe("anotar gasto (E3)", () => {
     );
   });
 
-  it("VR vale para qualquer categoria, não só alimentação (S-93)", async () => {
+  it("VR works for any category, not just food", async () => {
     const f = await family();
     await recordExpense(ctx.db, f.actor, {
       ...base(f),
-      instrumentId: f.method("VR Renan"),
+      instrumentId: f.method("VR Leo"),
       categoryId: f.cat("leisure"),
     });
     await recordExpense(ctx.db, f.actor, {
       ...base(f),
-      instrumentId: f.method("VR Renan"),
+      instrumentId: f.method("VR Leo"),
       categoryId: f.cat("health"),
     });
   });
 
-  it("de quem é precisa ser desta casa", async () => {
+  it("belongs-to must be in this household", async () => {
     const a = await family();
     const b = await family();
     await expect(
       recordExpense(ctx.db, a.actor, {
         ...base(a),
-        belongsTo: b.nicole.memberId,
+        belongsTo: b.ana.memberId,
       }),
     ).rejects.toThrow("member_not_found");
   });
 
-  it("o mês filtra pela data da compra", async () => {
+  it("the month filters by purchase date", async () => {
     const f = await family();
     await recordExpense(ctx.db, f.actor, {
       ...base(f),
@@ -171,7 +171,7 @@ describe("anotar gasto (E3)", () => {
     expect([dez.totalMinor, nov.totalMinor]).toEqual([1234, 5000]);
   });
 
-  it("recusa valor zero, decimal, data inválida e campo a mais", async () => {
+  it("rejects zero amount, decimals, invalid date and extra fields", async () => {
     const f = await family();
     for (const bad of [
       { amountMinor: 0 },
@@ -186,19 +186,19 @@ describe("anotar gasto (E3)", () => {
   });
 });
 
-describe("quem usa sozinho", () => {
-  it("não tem gasto 'nosso'", async () => {
+describe("solo users", () => {
+  it("there's no 'ours' expense", async () => {
     const userId = newId();
     await addAuthUser(ctx.db, userId);
     const { workspaceId } = await createFirstHouse(ctx.db, userId, {
-      name: "Nicole",
-      displayName: "Nicole",
+      name: "Ana",
+      displayName: "Ana",
       kind: "individual",
     });
-    const [nicole] = await withWorkspace(ctx.db, workspaceId, (tx) =>
+    const [ana] = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listPeople(tx),
     );
-    await createPaymentMethods(ctx.db, workspaceId, nicole?.memberId ?? "", {
+    await createPaymentMethods(ctx.db, workspaceId, ana?.memberId ?? "", {
       items: [{ name: "Pix", kind: "pix", payer: "me" }],
     });
     const [pix] = await withWorkspace(ctx.db, workspaceId, (tx) =>
@@ -207,7 +207,7 @@ describe("quem usa sozinho", () => {
     const [food] = await withWorkspace(ctx.db, workspaceId, (tx) =>
       listCategories(tx),
     );
-    const actor = { workspaceId, memberId: nicole?.memberId ?? "" };
+    const actor = { workspaceId, memberId: ana?.memberId ?? "" };
     const input = {
       amountMinor: 100,
       categoryId: food?.id,
@@ -222,7 +222,7 @@ describe("quem usa sozinho", () => {
   });
 });
 
-describe("editar e excluir gasto (F2-29)", () => {
+describe("edit and delete an expense", () => {
   const edit = (
     f: Awaited<ReturnType<typeof family>>,
     over: Record<string, unknown> = {},
@@ -231,7 +231,7 @@ describe("editar e excluir gasto (F2-29)", () => {
     return { ...rest, ...over };
   };
 
-  it("edita valor, categoria, de quem é e a data (o mês acompanha)", async () => {
+  it("edits amount, category, belongs-to and date (the month follows)", async () => {
     const f = await family();
     const { id } = await recordExpense(ctx.db, f.actor, base(f));
     await updateExpense(
@@ -241,7 +241,7 @@ describe("editar e excluir gasto (F2-29)", () => {
       edit(f, {
         amountMinor: 7990,
         categoryId: f.cat("leisure"),
-        belongsTo: f.nicole.memberId,
+        belongsTo: f.ana.memberId,
         purchaseDate: "2026-11-28",
         description: "Cinema",
       }),
@@ -252,41 +252,41 @@ describe("editar e excluir gasto (F2-29)", () => {
     expect(nov.items[0]).toMatchObject({
       amountMinor: 7990,
       categoryKey: "leisure",
-      ownerName: "Nicole",
+      ownerName: "Ana",
       description: "Cinema",
       purchaseDate: "2026-11-28",
     });
   });
 
-  it("getExpense devolve o gasto para preencher o formulário, só para quem anotou", async () => {
+  it("getExpense returns the expense to fill the form, only for the recorder", async () => {
     const f = await family();
     const { id } = await recordExpense(ctx.db, f.actor, {
       ...base(f),
-      belongsTo: f.nicole.memberId,
+      belongsTo: f.ana.memberId,
     });
     const got = await f.read((tx) => getExpense(tx, f.actor.memberId, id));
     expect(got).toMatchObject({
       id,
       amountMinor: 5000,
-      belongsTo: f.nicole.memberId,
+      belongsTo: f.ana.memberId,
     });
-    const other = await f.read((tx) => getExpense(tx, f.nicole.memberId, id));
+    const other = await f.read((tx) => getExpense(tx, f.ana.memberId, id));
     expect(other).toBeNull();
   });
 
-  it("só quem anotou pode editar ou excluir", async () => {
+  it("only the recorder can edit or delete", async () => {
     const f = await family();
     const { id } = await recordExpense(ctx.db, f.actor, base(f));
-    const nicole = { workspaceId: f.workspaceId, memberId: f.nicole.memberId };
-    await expect(updateExpense(ctx.db, nicole, id, edit(f))).rejects.toThrow(
+    const ana = { workspaceId: f.workspaceId, memberId: f.ana.memberId };
+    await expect(updateExpense(ctx.db, ana, id, edit(f))).rejects.toThrow(
       "expense_not_found",
     );
-    await expect(deleteExpense(ctx.db, nicole, id)).rejects.toThrow(
+    await expect(deleteExpense(ctx.db, ana, id)).rejects.toThrow(
       "expense_not_found",
     );
   });
 
-  it("outra casa não acha o gasto", async () => {
+  it("another household can't find the expense", async () => {
     const a = await family();
     const b = await family();
     const { id } = await recordExpense(ctx.db, a.actor, base(a));
@@ -295,7 +295,7 @@ describe("editar e excluir gasto (F2-29)", () => {
     );
   });
 
-  it("as regras valem na edição: o meio tem que ser seu, e o VR aceita qualquer categoria", async () => {
+  it("rules still apply on edit: the method must be yours, and VR accepts any category", async () => {
     const f = await family();
     const { id } = await recordExpense(ctx.db, f.actor, base(f));
     await expect(
@@ -303,7 +303,7 @@ describe("editar e excluir gasto (F2-29)", () => {
         ctx.db,
         f.actor,
         id,
-        edit(f, { instrumentId: f.method("Pix Nicole") }),
+        edit(f, { instrumentId: f.method("Pix Ana") }),
       ),
     ).rejects.toThrow("instrument_not_yours");
     await updateExpense(
@@ -311,13 +311,13 @@ describe("editar e excluir gasto (F2-29)", () => {
       f.actor,
       id,
       edit(f, {
-        instrumentId: f.method("VR Renan"),
+        instrumentId: f.method("VR Leo"),
         categoryId: f.cat("leisure"),
       }),
     );
   });
 
-  it("excluir tira da lista e do total, sem apagar o registro (exclusão lógica)", async () => {
+  it("deleting removes it from the list and total without deleting the row (soft delete)", async () => {
     const f = await family();
     const a = await recordExpense(ctx.db, f.actor, base(f));
     await recordExpense(ctx.db, f.actor, { ...base(f), amountMinor: 100 });
@@ -330,7 +330,7 @@ describe("editar e excluir gasto (F2-29)", () => {
     );
   });
 
-  it("a lista diz quais gastos a pessoa pode editar", async () => {
+  it("the list says which expenses the person can edit", async () => {
     const f = await family();
     await recordExpense(ctx.db, f.actor, base(f));
     const [item] = (await f.read((tx) => listMonth(tx, "2026-12"))).items;

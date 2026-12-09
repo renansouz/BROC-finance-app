@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Messages } from "@/i18n";
+import type { Messages } from "@/core/i18n";
 import {
   INSTALL_STORAGE_KEY,
   nextInstallState,
@@ -11,7 +11,6 @@ import {
 type InstallEvent = Event & { prompt: () => Promise<void> };
 type Props = { copy: Messages["install"] };
 
-// Convite para instalar: na terceira visita, uma vez, e some se dispensar.
 export function InstallHint({ copy }: Props) {
   const [show, setShow] = useState(false);
   const [ios, setIos] = useState(false);
@@ -26,7 +25,7 @@ export function InstallHint({ copy }: Props) {
       state = nextInstallState(localStorage.getItem(INSTALL_STORAGE_KEY));
       localStorage.setItem(INSTALL_STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Sem armazenamento (aba privada): não incomoda a pessoa.
+      // no storage (private tab), just skip
       return;
     }
     setIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
@@ -50,7 +49,7 @@ export function InstallHint({ copy }: Props) {
         JSON.stringify({ ...v, dismissed: true }),
       );
     } catch {
-      // nada a fazer
+      // ignore
     }
   }
 

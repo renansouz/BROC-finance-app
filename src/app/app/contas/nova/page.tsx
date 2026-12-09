@@ -1,8 +1,5 @@
 import { redirect } from "next/navigation";
-import { PageShell } from "@/components/page-shell";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
+import { BillForm } from "@/app/app/contas/bill-form";
 import {
   currentStep,
   defaultBillMethod,
@@ -10,12 +7,15 @@ import {
   firstName,
   requireUser,
   todayIn,
-} from "@/lib/session";
-import { BillForm } from "../bill-form";
+} from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { PageShell } from "@/ui/page-shell";
 
 export const generateMetadata = () => pageMeta((m) => m.bills.newMetaTitle);
 
-export default function NovaContaPage() {
+export default function NewBillPage() {
   return (
     <PageShell backHref="/app/contas" back={(m) => m.bills.back}>
       <Gate />

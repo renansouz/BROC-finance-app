@@ -32,11 +32,11 @@ describe("currencyMinorDigits", () => {
     ["JPY", 0],
     ["KWD", 3],
     ["brl", 2],
-  ])("%s tem %i casas", (currency, digits) => {
+  ])("%s has %i decimals", (currency, digits) => {
     expect(currencyMinorDigits(currency as string)).toBe(digits);
   });
 
-  it.each(["", "US", "REAL1"])("código inválido %j", (code) => {
+  it.each(["", "US", "REAL1"])("invalid code %j", (code) => {
     expect(() => currencyMinorDigits(code)).toThrow(RangeError);
   });
 });
@@ -48,21 +48,21 @@ describe("formatMoney", () => {
     [123456789, br, `R$${NBSP}1.234.567,89`],
     [123456, us, "$1,234.56"],
     [-5, us, "-$0.05"],
-  ])("%i em %j vira %j", (minor, options, expected) => {
+  ])("%i in %j becomes %j", (minor, options, expected) => {
     expect(formatMoney(minor as number, options as typeof br)).toBe(expected);
   });
 
-  it("moeda sem casas não mostra decimais", () => {
+  it("zero-decimal currency shows no decimals", () => {
     const text = formatMoney(1235, jp);
     expect(text).toContain("1,235");
     expect(text).not.toContain(".");
   });
 
-  it("moeda com 3 casas mostra 3 decimais", () => {
+  it("3-decimal currency shows 3 decimals", () => {
     expect(formatMoney(1234567, kw)).toContain("1,234.567");
   });
 
-  it("idioma e moeda são independentes", () => {
+  it("locale and currency are independent", () => {
     expect(formatMoney(123456, { currency: "BRL", locale: "en-US" })).toContain(
       "1,234.56",
     );
@@ -72,13 +72,13 @@ describe("formatMoney", () => {
   });
 
   it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 60])(
-    "rejeita %s",
+    "rejects %s",
     (value) => {
       expect(() => formatMoney(value, br)).toThrow(RangeError);
     },
   );
 
-  it("formatBRL é formatMoney em BRL e pt-BR", () => {
+  it("formatBRL is formatMoney in BRL and pt-BR", () => {
     fc.assert(
       fc.property(fc.integer({ min: -MAX, max: MAX }), (cents) => {
         expect(formatBRL(cents)).toBe(formatMoney(cents, br));
@@ -87,8 +87,8 @@ describe("formatMoney", () => {
   });
 });
 
-describe("parseMoneyInput com moeda e idioma", () => {
-  it("sem opções vale BRL e pt-BR", () => {
+describe("parseMoneyInput with currency and locale", () => {
+  it("no options means BRL and pt-BR", () => {
     expect(parseMoneyInput("245,90")).toEqual({ ok: true, cents: 24590 });
     expect(parseMoneyInput("245.90")).toEqual({ ok: false, reason: "invalid" });
   });
@@ -113,7 +113,7 @@ describe("parseMoneyInput com moeda e idioma", () => {
     "1,234.567",
     "-5",
     "abc",
-  ])("en-US USD rejeita %j", (input) => {
+  ])("en-US USD rejects %j", (input) => {
     expect(parseMoneyInput(input, us)).toEqual({
       ok: false,
       reason: "invalid",
@@ -123,12 +123,12 @@ describe("parseMoneyInput com moeda e idioma", () => {
   it.each([
     ["1,235", 1235],
     ["1235", 1235],
-  ])("JPY sem casas: %j", (input, cents) => {
+  ])("JPY, no decimals: %j", (input, cents) => {
     expect(parseMoneyInput(input, jp)).toEqual({ ok: true, cents });
   });
 
   it.each(["1,235.5", "1,235.00", "1.235"])(
-    "JPY rejeita fração %j",
+    "JPY rejects fraction %j",
     (input) => {
       expect(parseMoneyInput(input, jp)).toEqual({
         ok: false,
@@ -142,18 +142,18 @@ describe("parseMoneyInput com moeda e idioma", () => {
     ["1.5", 1500],
     ["12", 12000],
     ["1,234.567", 1234567],
-  ])("KWD com 3 casas: %j", (input, cents) => {
+  ])("KWD, 3 decimals: %j", (input, cents) => {
     expect(parseMoneyInput(input, kw)).toEqual({ ok: true, cents });
   });
 
-  it("KWD rejeita 4 casas", () => {
+  it("KWD rejects 4 decimals", () => {
     expect(parseMoneyInput("1.2345", kw)).toEqual({
       ok: false,
       reason: "invalid",
     });
   });
 
-  it("outra moeda no idioma pt-BR e outro idioma com símbolo no fim", () => {
+  it("another currency in pt-BR and another locale with a trailing symbol", () => {
     const usd = { currency: "USD", locale: "pt-BR" };
     const eur = { currency: "EUR", locale: "de-DE" };
     expect(parseMoneyInput("1.234,56", usd)).toEqual({
@@ -166,7 +166,7 @@ describe("parseMoneyInput com moeda e idioma", () => {
     });
   });
 
-  it("vazio e teto", () => {
+  it("empty and ceiling", () => {
     expect(parseMoneyInput("   ", us)).toEqual({ ok: false, reason: "empty" });
     expect(parseMoneyInput("9,007,199,254,740,991", jp)).toEqual({
       ok: true,
@@ -178,15 +178,15 @@ describe("parseMoneyInput com moeda e idioma", () => {
     });
   });
 
-  it("moeda inválida é erro de programação", () => {
+  it("an invalid currency is a programming error", () => {
     expect(() =>
       parseMoneyInput("1", { currency: "US", locale: "en-US" }),
     ).toThrow(RangeError);
   });
 });
 
-describe("propriedades com moeda e idioma", () => {
-  it("ler o que foi formatado devolve os mesmos valores", () => {
+describe("properties with currency and locale", () => {
+  it("parsing formatted output returns the same values", () => {
     fc.assert(
       fc.property(
         fc.constantFrom(...pairs),
@@ -202,7 +202,7 @@ describe("propriedades com moeda e idioma", () => {
     );
   });
 
-  it("inteiro digitado vira inteiro vezes 10 elevado às casas da moeda", () => {
+  it("a typed integer becomes integer times 10 to the currency decimals", () => {
     fc.assert(
       fc.property(
         fc.constantFrom(...pairs),

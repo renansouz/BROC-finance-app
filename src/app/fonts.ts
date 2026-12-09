@@ -2,8 +2,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import localFont from "next/font/local";
 
-// Fontes servidas do próprio projeto (OFL): o build não depende do Google Fonts.
-// Texto e interface: Geist. Valores: Geist Mono. Títulos: Bricolage Grotesque.
+// Self-hosted (OFL), so the build never depends on Google Fonts.
 export const sans = GeistSans;
 export const mono = GeistMono;
 

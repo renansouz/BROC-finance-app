@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
-import { CategoryManager } from "@/components/category-manager";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
-import { categoriesOf, currentStep, requireUser } from "@/lib/session";
+import { categoriesOf, currentStep, requireUser } from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { CategoryManager } from "@/modules/finance/components/category-manager";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 
 export const generateMetadata = () => pageMeta((m) => m.categoryPage.metaTitle);
 
-export default function CategoriasPage() {
+export default function CategoriesPage() {
   return (
     <PageShell backHref="/app/conta" back={(m) => m.categoryPage.back}>
       <Content />

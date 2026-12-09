@@ -1,8 +1,7 @@
-import { SHEET_HEADER_WITH_INSTALLMENTS } from "@/domain/imports/sheet";
-import { messagesFor } from "@/i18n";
-import { currentStep, getCurrentUser, importsOf } from "@/lib/session";
+import { currentStep, getCurrentUser, importsOf } from "@/core/auth/session";
+import { messagesFor } from "@/core/i18n";
+import { SHEET_HEADER_WITH_INSTALLMENTS } from "@/modules/finance/imports/sheet";
 
-// O modelo da planilha: o cabeçalho certo e dois exemplos com os nomes da própria pessoa.
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return new Response(null, { status: 401 });

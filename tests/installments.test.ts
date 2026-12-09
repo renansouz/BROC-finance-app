@@ -3,26 +3,26 @@ import {
   installmentSchedule,
   splitInstallments,
   suggestClosingDay,
-} from "@/domain/credit/installments";
+} from "@/modules/finance/credit/installments";
 
-describe("splitInstallments: centavos das parcelas (FR-13)", () => {
-  it("R$ 100,00 em 3x = 33,34 + 33,33 + 33,33", () => {
+describe("splitInstallments: installment cents (FR-13)", () => {
+  it("R$ 100,00 in 3x = 33,34 + 33,33 + 33,33", () => {
     expect(splitInstallments(10_000, 3)).toEqual([3334, 3333, 3333]);
   });
 
-  it("divisão exata não mexe em nada", () => {
+  it("an exact split changes nothing", () => {
     expect(splitInstallments(120_000, 6)).toEqual(Array(6).fill(20_000));
   });
 
-  it("o resto vai um centavo por vez para as primeiras parcelas", () => {
+  it("leftover cents go one at a time to the first installments", () => {
     expect(splitInstallments(10, 4)).toEqual([3, 3, 2, 2]);
   });
 
-  it("em 1x é o próprio valor", () => {
+  it("1x is the amount itself", () => {
     expect(splitInstallments(5_990, 1)).toEqual([5_990]);
   });
 
-  it("para qualquer valor e número de parcelas: soma igual ao total, diferença máxima de 1 centavo, nunca crescente", () => {
+  it("for any amount and count: sums to the total, max 1 cent apart, never increasing", () => {
     for (let n = 1; n <= 36; n++) {
       for (const total of [n, n + 1, 99, 100, 101, 12_345, 99_999, 1_000_001]) {
         if (total < n) continue;
@@ -45,15 +45,15 @@ describe("splitInstallments: centavos das parcelas (FR-13)", () => {
     [100.5, 3],
     [2, 3], // uma parcela ficaria com zero centavo
     [10_000, 61],
-  ])("recusa total %s em %s parcelas", (total, n) => {
+  ])("rejects total %s in %s installments", (total, n) => {
     expect(() => splitInstallments(total, n)).toThrow(RangeError);
   });
 });
 
-describe("installmentSchedule: em qual fatura e quando vence cada parcela", () => {
+describe("installmentSchedule: which statement and due date for each installment", () => {
   const base = { closingDay: 10, dueDay: 20 };
 
-  it("compra até o fechamento entra na fatura do mês; vence no mesmo mês se o vencimento é depois do fechamento", () => {
+  it("purchase up to closing lands on this month's statement; due the same month when due day is after closing", () => {
     const s = installmentSchedule({
       ...base,
       purchaseDate: "2026-12-05",
@@ -75,7 +75,7 @@ describe("installmentSchedule: em qual fatura e quando vence cada parcela", () =
     ]);
   });
 
-  it("o dia do fechamento ainda entra na fatura que fecha (convenção a confirmar com os cartões reais)", () => {
+  it("the closing day itself still lands on the closing statement", () => {
     const [p] = installmentSchedule({
       ...base,
       purchaseDate: "2026-12-10",
@@ -84,7 +84,7 @@ describe("installmentSchedule: em qual fatura e quando vence cada parcela", () =
     expect(p?.statementMonth).toBe("2026-12");
   });
 
-  it("compra depois do fechamento vai para a fatura seguinte", () => {
+  it("purchase after closing goes to the next statement", () => {
     const [p] = installmentSchedule({
       ...base,
       purchaseDate: "2026-12-11",
@@ -96,7 +96,7 @@ describe("installmentSchedule: em qual fatura e quando vence cada parcela", () =
     });
   });
 
-  it("vencimento antes do fechamento cai no mês seguinte ao da fatura", () => {
+  it("due day before closing falls in the month after the statement", () => {
     const [p] = installmentSchedule({
       closingDay: 25,
       dueDay: 5,
@@ -109,7 +109,7 @@ describe("installmentSchedule: em qual fatura e quando vence cada parcela", () =
     });
   });
 
-  it("vencimento 31 em mês curto vale o último dia do mês", () => {
+  it("due day 31 in a short month uses the last day", () => {
     const s = installmentSchedule({
       closingDay: 20,
       dueDay: 31,
@@ -123,7 +123,7 @@ describe("installmentSchedule: em qual fatura e quando vence cada parcela", () =
     ]);
   });
 
-  it("12 parcelas atravessam a virada do ano em meses seguidos, numeradas de 1 a 12", () => {
+  it("12 installments cross the new year in consecutive months, numbered 1 to 12", () => {
     const s = installmentSchedule({
       ...base,
       purchaseDate: "2026-11-03",
@@ -137,7 +137,7 @@ describe("installmentSchedule: em qual fatura e quando vence cada parcela", () =
     expect(s[11]?.statementMonth).toBe("2027-10");
   });
 
-  it("recusa dia de fechamento ou vencimento fora de 1 a 31 e lista vazia", () => {
+  it("rejects closing or due day outside 1 to 31 and an empty list", () => {
     for (const bad of [0, 32, 1.5]) {
       expect(() =>
         installmentSchedule({
@@ -162,9 +162,7 @@ describe("installmentSchedule: em qual fatura e quando vence cada parcela", () =
   });
 });
 
-describe("suggestClosingDay: sugestão a partir do vencimento", () => {
-  // Prazo de 7 dias, o do Nubank e o mais comum entre os bancos digitais. É só uma
-  // sugestão: a pessoa corrige com o dia que está na fatura.
+describe("suggestClosingDay: guess from the due day", () => {
   it.each([
     [20, 13],
     [10, 3],
@@ -173,11 +171,11 @@ describe("suggestClosingDay: sugestão a partir do vencimento", () => {
     [5, 28],
     [1, 24],
     [31, 24],
-  ])("vencimento %s sugere fechamento %s", (due, closing) => {
+  ])("due day %s suggests closing day %s", (due, closing) => {
     expect(suggestClosingDay(due)).toBe(closing);
   });
 
-  it("recusa dia fora de 1 a 31", () => {
+  it("rejects a day outside 1 to 31", () => {
     for (const bad of [0, 32, 1.5]) {
       expect(() => suggestClosingDay(bad)).toThrow(RangeError);
     }

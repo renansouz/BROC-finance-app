@@ -2,18 +2,19 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { type FormState, payBillAction, skipBillAction } from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
+import type { FormState } from "@/core/action-kit";
+import type { Messages } from "@/core/i18n";
+import { payBillAction, skipBillAction } from "@/modules/finance/actions";
+import { Button } from "@/ui/button";
+import { FormMessage } from "@/ui/form-message";
 
 type Props = {
   id: string;
   ruleId: string;
   name: string;
   dueLabel: string;
-  amountLabel: string; // valor previsto, com R$
-  amountInput: string; // valor previsto, para o campo ("1.500,00")
+  amountLabel: string; // formatted, with R$
+  amountInput: string; // input format, e.g. 1.500,00
   status: "planned" | "paid" | "skipped";
   canEdit: boolean;
   overdue: boolean;
@@ -25,7 +26,6 @@ type Props = {
   errors: Messages["errors"];
 };
 
-// Uma conta fixa de um mês: confirmar que pagou, pular ou desfazer.
 export function BillRow(p: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     payBillAction,

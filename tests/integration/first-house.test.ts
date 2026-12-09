@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { withUser } from "@/db/with-user";
-import { createFirstHouse, listMyHouses } from "@/domain/households/service";
+import { withUser } from "@/core/db/with-user";
+import { createFirstHouse, listMyHouses } from "@/core/households/service";
 import { newId } from "@/lib/ids";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
-describe("createFirstHouse (cadastro: uma casa só, mesmo com clique duplo)", () => {
+describe("createFirstHouse (sign-up: one household, even with a double click)", () => {
   let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
   beforeAll(async () => {
     ctx = await resetTestDatabase();
@@ -22,36 +22,36 @@ describe("createFirstHouse (cadastro: uma casa só, mesmo com clique duplo)", ()
     await addAuthUser(ctx.db, userId);
   });
 
-  it("cria a primeira casa", async () => {
+  it("creates the first household", async () => {
     const r = await createFirstHouse(ctx.db, userId, {
       name: "Nossa casa",
-      displayName: "Renan",
+      displayName: "Leo",
     });
     expect(r.created).toBe(true);
   });
 
-  it("na segunda chamada devolve a mesma casa e não cria outra", async () => {
+  it("the second call returns the same household and creates no other", async () => {
     const a = await createFirstHouse(ctx.db, userId, {
       name: "Casa A",
-      displayName: "Renan",
+      displayName: "Leo",
     });
     const b = await createFirstHouse(ctx.db, userId, {
       name: "Casa B",
-      displayName: "Renan",
+      displayName: "Leo",
     });
     expect(b).toEqual({ workspaceId: a.workspaceId, created: false });
     expect(await housesOf(userId)).toHaveLength(1);
   });
 
-  it("duas chamadas ao mesmo tempo criam uma casa só", async () => {
+  it("two concurrent calls create a single household", async () => {
     const [a, b] = await Promise.all([
       createFirstHouse(ctx.db, userId, {
         name: "Paralela",
-        displayName: "Renan",
+        displayName: "Leo",
       }),
       createFirstHouse(ctx.db, userId, {
         name: "Paralela",
-        displayName: "Renan",
+        displayName: "Leo",
       }),
     ]);
     expect(a.workspaceId).toBe(b.workspaceId);
@@ -60,7 +60,7 @@ describe("createFirstHouse (cadastro: uma casa só, mesmo com clique duplo)", ()
   });
 });
 
-describe("uso individual ou em família (S-71)", () => {
+describe("solo or family usage", () => {
   let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
   beforeAll(async () => {
     ctx = await resetTestDatabase();
@@ -72,33 +72,33 @@ describe("uso individual ou em família (S-71)", () => {
   const housesOf = (id: string) =>
     withUser(ctx.db, id, (tx) => listMyHouses(tx));
 
-  it("guarda o uso escolhido e devolve na lista", async () => {
+  it("stores the chosen usage and returns it in the list", async () => {
     const solo = newId();
-    const familia = newId();
+    const family = newId();
     await addAuthUser(ctx.db, solo);
-    await addAuthUser(ctx.db, familia);
+    await addAuthUser(ctx.db, family);
     await createFirstHouse(ctx.db, solo, {
-      name: "Renan",
-      displayName: "Renan",
+      name: "Leo",
+      displayName: "Leo",
       kind: "individual",
     });
-    await createFirstHouse(ctx.db, familia, {
+    await createFirstHouse(ctx.db, family, {
       name: "Família Silva",
-      displayName: "Nicole",
+      displayName: "Ana",
       kind: "family",
     });
     expect((await housesOf(solo)).map((h) => h.kind)).toEqual(["individual"]);
-    expect((await housesOf(familia)).map((h) => h.kind)).toEqual(["family"]);
+    expect((await housesOf(family)).map((h) => h.kind)).toEqual(["family"]);
   });
 
-  it("sem escolha, vale família (o produto promete casal)", async () => {
+  it("no choice means family (the product promises couples)", async () => {
     const id = newId();
     await addAuthUser(ctx.db, id);
-    await createFirstHouse(ctx.db, id, { name: "Casa", displayName: "Renan" });
+    await createFirstHouse(ctx.db, id, { name: "Casa", displayName: "Leo" });
     expect((await housesOf(id))[0]?.kind).toBe("family");
   });
 
-  it("o banco recusa um uso que não existe", async () => {
+  it("the DB rejects an unknown usage", async () => {
     const id = newId();
     await addAuthUser(ctx.db, id);
     await expect(

@@ -1,6 +1,6 @@
 import { toNextJsHandler } from "better-auth/next-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAuth } from "@/lib/auth";
+import { createAuth } from "@/core/auth/auth";
 import { resetTestDatabase } from "./helpers/test-db";
 
 type Ctx = Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -25,8 +25,8 @@ function startGoogle(handler: ReturnType<typeof toNextJsHandler>) {
   );
 }
 
-describe("login com Google (G1-01)", () => {
-  it("com as chaves, manda para o Google com o endereço de retorno certo", async () => {
+describe("Google sign-in", () => {
+  it("with keys, redirects to Google with the right callback", async () => {
     const auth = createAuth(ctx.db, {
       ...config,
       google: {
@@ -50,7 +50,7 @@ describe("login com Google (G1-01)", () => {
     expect(res.headers.getSetCookie().join(";")).toContain("state");
   });
 
-  it("sem as chaves, não existe login com Google", async () => {
+  it("without keys, there's no Google sign-in", async () => {
     const res = await startGoogle(toNextJsHandler(createAuth(ctx.db, config)));
     expect(res.status).toBeGreaterThanOrEqual(400);
   });

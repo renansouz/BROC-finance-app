@@ -1,18 +1,18 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
+import type { FormState } from "@/core/action-kit";
+import type { Messages } from "@/core/i18n";
+import { useScrollToError } from "@/lib/use-scroll-to-error";
 import {
   createIncomeAction,
   deleteIncomeAction,
-  type FormState,
   updateIncomeAction,
-} from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { ChipGroup } from "@/components/ui/chip-group";
-import { Field } from "@/components/ui/field";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
-import { useScrollToError } from "@/lib/use-scroll-to-error";
+} from "@/modules/finance/actions";
+import { Button } from "@/ui/button";
+import { ChipGroup } from "@/ui/chip-group";
+import { Field } from "@/ui/field";
+import { FormMessage } from "@/ui/form-message";
 
 type Option = { value: string; label: string };
 export type IncomeInitial = {
@@ -25,14 +25,13 @@ export type IncomeInitial = {
   endMonth: string;
 };
 type Props = {
-  thisMonth: string; // AAAA-MM
+  thisMonth: string; // YYYY-MM
   belongsTo: Option[] | null;
   copy: Messages["income"];
   errors: Messages["errors"];
   initial?: IncomeInitial;
 };
 
-// Cadastrar ou editar uma receita prevista.
 export function IncomeForm({
   thisMonth,
   belongsTo,

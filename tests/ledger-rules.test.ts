@@ -4,35 +4,35 @@ import {
   checkBenefitRules,
   classifyMovement,
   computeAvailability,
-} from "@/domain/ledger/rules";
+} from "@/modules/finance/ledger/rules";
 
 const vr = { type: "benefit", restricted: true } as const;
 const checking = { type: "checking", restricted: false } as const;
 
-describe("FR-17: fronteira da casa", () => {
-  it("Pix entre contas da casa é transferência", () => {
+describe("FR-17: household boundary", () => {
+  it("Pix between household accounts is a transfer", () => {
     expect(classifyMovement("house", "house")).toBe("transfer");
   });
 
-  it("Pix para quem está fora da casa é despesa", () => {
+  it("Pix to someone outside the household is an expense", () => {
     expect(classifyMovement("house", "outside")).toBe("expense");
   });
 
-  it("Pix recebido de fora é receita", () => {
+  it("Pix received from outside is income", () => {
     expect(classifyMovement("outside", "house")).toBe("income");
   });
 
-  it("movimento sem nenhuma ponta na casa não é da casa", () => {
+  it("a movement with no side in the household isn't the household's", () => {
     expect(() => classifyMovement("outside", "outside")).toThrow(RangeError);
   });
 });
 
-describe("FR-18: conta de benefício (VR)", () => {
-  it("o crédito mensal do VR é benefit_credit", () => {
+describe("FR-18: benefit (VR) account", () => {
+  it("the monthly VR top-up is benefit_credit", () => {
     expect(checkBenefitRules(vr, "benefit_credit")).toEqual({ ok: true });
   });
 
-  it("o VR não aceita salário, receita genérica nem cashback", () => {
+  it("VR rejects salary, generic income and cashback", () => {
     for (const kind of ["salary", "income", "cashback"] as const) {
       expect(checkBenefitRules(vr, kind)).toEqual({
         ok: false,
@@ -41,47 +41,47 @@ describe("FR-18: conta de benefício (VR)", () => {
     }
   });
 
-  it("o VR aceita despesa, com qualquer categoria ou sem (S-93)", () => {
+  it("VR accepts expenses in any category or none", () => {
     expect(checkBenefitRules(vr, "expense")).toEqual({ ok: true });
   });
 
-  it("benefit_credit só existe em conta de benefício", () => {
+  it("benefit_credit only exists on a benefit account", () => {
     expect(checkBenefitRules(checking, "benefit_credit")).toEqual({
       ok: false,
       code: "benefit_credit_requires_benefit_account",
     });
   });
 
-  it("conta comum aceita despesa em qualquer categoria", () => {
+  it("a regular account accepts expenses in any category", () => {
     expect(checkBenefitRules(checking, "expense")).toEqual({
       ok: true,
     });
   });
 });
 
-describe("FR-19: disponibilidade", () => {
+describe("FR-19: availability", () => {
   const rows: BalanceRow[] = [
     { type: "checking", restricted: false, balanceMinor: 120000 },
     { type: "savings", restricted: false, balanceMinor: 80000 },
     { type: "benefit", restricted: true, balanceMinor: 45000 },
   ];
 
-  it("o disponível livre soma só contas não restritas", () => {
+  it("free money only sums unrestricted accounts", () => {
     expect(computeAvailability(rows).freeMinor).toBe(200000);
   });
 
-  it("o saldo do VR aparece separado", () => {
+  it("VR balance shows separately", () => {
     expect(computeAvailability(rows).benefitMinor).toBe(45000);
   });
 
-  it("nunca existe um total que some livre e VR", () => {
+  it("there's never a total adding free money and VR", () => {
     expect(Object.keys(computeAvailability(rows)).sort()).toEqual([
       "benefitMinor",
       "freeMinor",
     ]);
   });
 
-  it("a dívida do cartão de crédito não entra no disponível livre", () => {
+  it("credit card debt isn't free money", () => {
     const withCard: BalanceRow[] = [
       ...rows,
       { type: "credit_liability", restricted: false, balanceMinor: -30000 },
@@ -89,7 +89,7 @@ describe("FR-19: disponibilidade", () => {
     expect(computeAvailability(withCard).freeMinor).toBe(200000);
   });
 
-  it("sem contas, tudo é zero", () => {
+  it("no accounts, everything is zero", () => {
     expect(computeAvailability([])).toEqual({ freeMinor: 0, benefitMinor: 0 });
   });
 });

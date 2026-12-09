@@ -1,24 +1,24 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import { listStatements } from "@/domain/credit/statements";
+import { withWorkspace } from "@/core/db/with-workspace";
+import {
+  addPeople,
+  createFirstHouse,
+  listCategories,
+  listPeople,
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
+import { listStatements } from "@/modules/finance/credit/statements";
 import {
   deleteExpense,
   listMonth,
   recordExpense,
   refundExpense,
   updateExpense,
-} from "@/domain/expenses/service";
-import {
-  addPeople,
-  createFirstHouse,
-  listCategories,
-  listPeople,
-} from "@/domain/households/service";
+} from "@/modules/finance/expenses/service";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -34,15 +34,15 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família Teste",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
-  const [renan] = await read((tx) => listPeople(tx));
-  if (!renan) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan.memberId, {
+  const [leo] = await read((tx) => listPeople(tx));
+  if (!leo) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo.memberId, {
     items: [
       { name: "Pix", kind: "pix", payer: "shared" },
       {
@@ -56,7 +56,7 @@ async function family() {
   });
   const methods = await read((tx) => listPaymentMethods(tx));
   const cats = await read((tx) => listCategories(tx));
-  const actor = { workspaceId, memberId: renan.memberId };
+  const actor = { workspaceId, memberId: leo.memberId };
   const buy = (card: string, extra: Record<string, unknown> = {}) =>
     recordExpense(ctx.db, actor, {
       amountMinor: 30_000,
@@ -85,13 +85,12 @@ const codeOf = (p: Promise<unknown>) =>
     (e) => (e as { code?: string }).code ?? String(e),
   );
 
-describe("estorno de compra (F3-09)", () => {
-  it("estornar compra parcelada cancela as parcelas futuras e dá crédito na fatura", async () => {
+describe("purchase refund", () => {
+  it("refunding an installment purchase cancels future installments and credits the statement", async () => {
     const f = await family();
     const { id } = await f.buy("Crédito A", { installments: 3 });
     await f.refund(id);
     const list = await f.statements();
-    // Fica só a fatura de dezembro: parcela 1 (+100) e o crédito do estorno (-100).
     expect(list.map((s) => [s.statementMonth, s.totalMinor])).toEqual([
       ["2026-12", 0],
     ]);
@@ -100,7 +99,7 @@ describe("estorno de compra (F3-09)", () => {
     ).toEqual([-10_000, 10_000]);
   });
 
-  it("estorno depois de cobrado vira crédito na fatura do estorno", async () => {
+  it("a refund after billing becomes a credit on the refund's statement", async () => {
     const f = await family();
     const { id } = await f.buy("Crédito A", { installments: 3 });
     await f.refund(id, { refundDate: "2027-01-15" });
@@ -112,7 +111,7 @@ describe("estorno de compra (F3-09)", () => {
     ]);
   });
 
-  it("à vista no crédito: crédito integral na fatura do estorno", async () => {
+  it("paid in full on credit: full credit on the refund's statement", async () => {
     const f = await family();
     const { id } = await f.buy("Crédito A", { amountMinor: 5_000 });
     await f.refund(id);
@@ -120,7 +119,7 @@ describe("estorno de compra (F3-09)", () => {
     expect(s?.totalMinor).toBe(0);
   });
 
-  it("o total do mês desconta o estorno, no mês do estorno", async () => {
+  it("the month total subtracts the refund, in the refund month", async () => {
     const f = await family();
     const { id } = await f.buy("Crédito A", { amountMinor: 8_000 });
     await f.buy("Pix", { amountMinor: 2_000 });
@@ -132,7 +131,7 @@ describe("estorno de compra (F3-09)", () => {
     expect(jan.items[0]).toMatchObject({ kind: "refund", amountMinor: 8_000 });
   });
 
-  it("estornar duas vezes é recusado; a mesma chave não duplica", async () => {
+  it("refunding twice is rejected; the same key doesn't duplicate", async () => {
     const f = await family();
     const { id } = await f.buy("Pix");
     const key = newId();
@@ -142,7 +141,7 @@ describe("estorno de compra (F3-09)", () => {
     expect(await codeOf(f.refund(id))).toBe("already_refunded");
   });
 
-  it("só quem anotou estorna; data antes da compra é recusada", async () => {
+  it("only the recorder can refund; a date before the purchase is rejected", async () => {
     const f = await family();
     const { id } = await f.buy("Pix");
     expect(await codeOf(f.refund(id, { refundDate: "2026-12-04" }))).toBe(
@@ -161,7 +160,7 @@ describe("estorno de compra (F3-09)", () => {
     ).toBe("expense_not_found");
   });
 
-  it("compra estornada não pode ser editada; excluir leva o estorno junto", async () => {
+  it("a refunded purchase can't be edited; deleting takes the refund with it", async () => {
     const f = await family();
     const { id } = await f.buy("Pix", { amountMinor: 4_000 });
     await f.refund(id);

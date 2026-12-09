@@ -1,23 +1,23 @@
 import { redirect } from "next/navigation";
-import { revokeInviteAction } from "@/app/actions";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { fill } from "@/i18n";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
+import { revokeInviteAction } from "@/core/actions";
 import {
   currentStep,
   firstName,
   openInvitesOf,
   peopleOf,
   requireUser,
-} from "@/lib/session";
+} from "@/core/auth/session";
+import { fill } from "@/core/i18n";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 import { InviteCard } from "./card";
 
 export const generateMetadata = () => pageMeta((m) => m.inviteManage.metaTitle);
 
-export default function ConvidarPage() {
+export default function InvitePeoplePage() {
   return (
     <PageShell backHref="/app" back={(m) => m.inviteManage.back}>
       <Gate />

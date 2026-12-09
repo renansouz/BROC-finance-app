@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Tema escuro só por classe (.dark), não pelo sistema: o app é claro (S-72). */
+/* Dark theme is class based (.dark), not media based. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root,
@@ -80,7 +80,6 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-/* Movimento (11.7): entra de baixo, rápido, e só transform e opacity. */
 @keyframes broc-rise {
   from {
     opacity: 0;
@@ -117,9 +116,6 @@ body {
   }
 }
 
-/* Abertura (F6-12): marca por cima do conteúdo por ~0,6 s e some. Nasce escondida;
-   um script no HTML, antes da primeira pintura, só a mostra na primeira abertura da
-   sessão e nunca com movimento reduzido. Não segura o conteúdo: ele carrega por baixo. */
 .broc-splash {
   display: none;
   position: fixed;
@@ -143,8 +139,7 @@ html[data-splash] .broc-splash {
   }
 }
 
-/* O preflight do Tailwind 4 tira o cursor de mão dos botões: devolve em tudo que
-   é clicável, menos o que está desabilitado. */
+/* Tailwind 4 preflight drops the pointer cursor on buttons. Bring it back. */
 @layer base {
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
@@ -156,8 +151,6 @@ html[data-splash] .broc-splash {
     cursor: not-allowed;
   }
 }
-
-/* ---------- Landing ---------- */
 
 @keyframes broc-caret {
   50% {
@@ -200,11 +193,9 @@ html[data-splash] .broc-splash {
   }
 }
 
-/* Entrada do topo: uma vez, ao abrir. */
 .hero-in {
   animation: broc-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-/* Grifo verde-lima sob a segunda linha do título; acompanha a quebra de linha. */
 .hero-underline {
   background:
     linear-gradient(var(--brand-lime), var(--brand-lime)) no-repeat 0 92% / 100%
@@ -214,7 +205,6 @@ html[data-splash] .broc-splash {
   padding-bottom: 0.04em;
   animation: broc-underline 900ms cubic-bezier(0.65, 0, 0.35, 1) 500ms both;
 }
-/* Ilustração do topo: o fundo cresce, o celular sobe e o mascote chega por último. */
 @keyframes broc-hero-rise {
   from {
     opacity: 0;
@@ -246,7 +236,6 @@ html:has(.theme-light) {
   scroll-behavior: smooth;
 }
 
-/* Tamanho dos celulares desenhados (300 x 630 px) em cada largura de tela. */
 .hero-phone-wrap {
   zoom: 0.84;
 }
@@ -268,15 +257,12 @@ html:has(.theme-light) {
   }
 }
 
-/* Cupom com a borda de baixo picotada. */
 .receipt {
   mask:
     conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
     50% / 22px 100%;
 }
 
-/* Blocos que entram ao aparecer (src/components/landing/motion.tsx). Sem a classe
-   reveal-on no <html> (sem JavaScript ou com menos movimento), já estão no lugar. */
 .reveal-on [data-reveal] {
   transition:
     opacity 1000ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -288,7 +274,6 @@ html:has(.theme-light) {
   transform: translateY(40px) scale(0.98);
 }
 
-/* Cabeçalho: transparente no topo, ganha fundo quando a página rola. */
 .landing-header {
   background: color-mix(in oklab, var(--bg) 88%, transparent);
   backdrop-filter: blur(14px);
@@ -311,7 +296,6 @@ html:has(.theme-light) {
       animation-range: 0 80px;
     }
 
-    /* O celular do topo se inclina e recua de leve conforme a página desce. */
     @keyframes broc-phone-away {
       to {
         transform: translateY(-32px) rotate(-3deg) scale(0.96);
@@ -323,7 +307,6 @@ html:has(.theme-light) {
       animation-range: 0 70vh;
     }
 
-    /* Itens do cupom e barras do resumo entram conforme passam pela tela. */
     @keyframes broc-row-in {
       from {
         opacity: 0;

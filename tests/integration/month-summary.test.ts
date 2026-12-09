@@ -1,25 +1,28 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withWorkspace } from "@/db/with-workspace";
-import {
-  createBill,
-  ensureBills,
-  listBills,
-  payBill,
-} from "@/domain/bills/service";
-import { payStatement } from "@/domain/credit/statement-payments";
-import { recordExpense, refundExpense } from "@/domain/expenses/service";
+import { withWorkspace } from "@/core/db/with-workspace";
 import {
   addPeople,
   createFirstHouse,
   listCategories,
   listPeople,
-} from "@/domain/households/service";
+} from "@/core/households/service";
+import { newId } from "@/lib/ids";
+import {
+  createBill,
+  ensureBills,
+  listBills,
+  payBill,
+} from "@/modules/finance/bills/service";
+import { payStatement } from "@/modules/finance/credit/statement-payments";
+import {
+  recordExpense,
+  refundExpense,
+} from "@/modules/finance/expenses/service";
 import {
   createPaymentMethods,
   listPaymentMethods,
-} from "@/domain/payments/service";
-import { monthSummary } from "@/domain/reports/month";
-import { newId } from "@/lib/ids";
+} from "@/modules/finance/payments/service";
+import { monthSummary } from "@/modules/finance/reports/month";
 import { addAuthUser, resetTestDatabase } from "./helpers/test-db";
 
 let ctx: Awaited<ReturnType<typeof resetTestDatabase>>;
@@ -35,17 +38,17 @@ async function family() {
   await addAuthUser(ctx.db, userId);
   const { workspaceId } = await createFirstHouse(ctx.db, userId, {
     name: "Família Teste",
-    displayName: "Renan",
+    displayName: "Leo",
     kind: "family",
   });
-  await addPeople(ctx.db, workspaceId, { names: ["Nicole"] });
+  await addPeople(ctx.db, workspaceId, { names: ["Ana"] });
   const read = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
     withWorkspace(ctx.db, workspaceId, fn);
   const people = await read((tx) => listPeople(tx));
-  const renan = people.find((p) => p.displayName === "Renan");
-  const nicole = people.find((p) => p.displayName === "Nicole");
-  if (!renan || !nicole) throw new Error("pessoas");
-  await createPaymentMethods(ctx.db, workspaceId, renan.memberId, {
+  const leo = people.find((p) => p.displayName === "Leo");
+  const ana = people.find((p) => p.displayName === "Ana");
+  if (!leo || !ana) throw new Error("pessoas");
+  await createPaymentMethods(ctx.db, workspaceId, leo.memberId, {
     items: [
       { name: "Pix", kind: "pix", payer: "shared" },
       {
@@ -60,7 +63,7 @@ async function family() {
   const methods = await read((tx) => listPaymentMethods(tx));
   const cats = await read((tx) => listCategories(tx));
   const cat = (k: string) => cats.find((c) => c.systemKey === k)?.id as string;
-  const actor = { workspaceId, memberId: renan.memberId };
+  const actor = { workspaceId, memberId: leo.memberId };
   const inst = (n: string) => methods.find((m) => m.name === n);
   const buy = (extra: Record<string, unknown>) =>
     recordExpense(ctx.db, actor, {
@@ -76,7 +79,7 @@ async function family() {
   return {
     workspaceId,
     actor,
-    nicole: nicole.memberId,
+    ana: ana.memberId,
     cat,
     inst,
     buy,
@@ -85,8 +88,8 @@ async function family() {
   };
 }
 
-describe("fechamento do mês: totais por categoria e por pessoa (E6)", () => {
-  it("soma por categoria, da maior para a menor, e o total bate", async () => {
+describe("month close: totals by category and by person", () => {
+  it("sums by category, largest first, and the total matches", async () => {
     const f = await family();
     await f.buy({ amountMinor: 3_000, categoryId: f.cat("food") });
     await f.buy({ amountMinor: 2_000, categoryId: f.cat("food") });
@@ -104,21 +107,21 @@ describe("fechamento do mês: totais por categoria e por pessoa (E6)", () => {
     );
   });
 
-  it("separa o que é da casa do que é de cada pessoa", async () => {
+  it("splits what's the household's from what's each person's", async () => {
     const f = await family();
     await f.buy({ amountMinor: 4_000, belongsTo: "shared" });
     await f.buy({ amountMinor: 1_500, belongsTo: "me" });
-    await f.buy({ amountMinor: 700, belongsTo: f.nicole });
+    await f.buy({ amountMinor: 700, belongsTo: f.ana });
     const s = await f.summary("2026-12");
     expect(s.byPerson.map((p) => [p.name, p.shared, p.totalMinor])).toEqual([
       [null, true, 4_000],
-      ["Renan", false, 1_500],
-      ["Nicole", false, 700],
+      ["Leo", false, 1_500],
+      ["Ana", false, 700],
     ]);
     expect(s.byPerson.reduce((a, p) => a + p.totalMinor, 0)).toBe(s.totalMinor);
   });
 
-  it("estorno desconta no mês do estorno, na categoria da compra", async () => {
+  it("a refund reduces the refund month, in the purchase's category", async () => {
     const f = await family();
     const { id } = await f.buy({
       amountMinor: 8_000,
@@ -139,7 +142,7 @@ describe("fechamento do mês: totais por categoria e por pessoa (E6)", () => {
     });
   });
 
-  it("compara com o mês anterior", async () => {
+  it("compares with the previous month", async () => {
     const f = await family();
     await f.buy({ amountMinor: 10_000, purchaseDate: "2026-11-10" });
     await f.buy({ amountMinor: 12_500, purchaseDate: "2026-12-10" });
@@ -150,13 +153,13 @@ describe("fechamento do mês: totais por categoria e por pessoa (E6)", () => {
     expect(first.previousTotalMinor).toBe(0);
   });
 
-  it("mês sem gasto vem zerado, sem erro", async () => {
+  it("a month without spending comes back zeroed, no error", async () => {
     const f = await family();
     const s = await f.summary("2026-12");
     expect(s).toMatchObject({ totalMinor: 0, byCategory: [], byPerson: [] });
   });
 
-  it("compromissos do mês: contas fixas a pagar e faturas a vencer", async () => {
+  it("month commitments: bills to pay and statements due", async () => {
     const f = await family();
     const housing = f.cat("housing");
     await createBill(
@@ -194,7 +197,6 @@ describe("fechamento do mês: totais por categoria e por pessoa (E6)", () => {
     expect(s.commitments.billsMinor).toBe(160_000);
     expect(s.commitments.statementsMinor).toBe(10_000); // parcela 1, vence 20/12
     expect(s.commitments.totalMinor).toBe(170_000);
-    // pagar o aluguel tira do que falta; pagar a fatura também
     const bills = await f.read((tx) => listBills(tx, "2026-12"));
     const rent = bills.find((b) => b.name === "Aluguel");
     await payBill(ctx.db, f.actor, {
@@ -218,14 +220,14 @@ describe("fechamento do mês: totais por categoria e por pessoa (E6)", () => {
     await ensureBills(ctx.db, f.workspaceId, "2026-12-04");
   });
 
-  it("outra casa não entra na conta", async () => {
+  it("another household isn't counted", async () => {
     const a = await family();
     const b = await family();
     await a.buy({ amountMinor: 5_000 });
     expect((await b.summary("2026-12")).totalMinor).toBe(0);
   });
 
-  it("recusa mês inválido", async () => {
+  it("rejects an invalid month", async () => {
     const f = await family();
     await expect(f.summary("2026-13")).rejects.toThrow(RangeError);
   });

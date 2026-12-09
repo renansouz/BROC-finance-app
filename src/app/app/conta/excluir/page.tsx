@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageShell } from "@/components/page-shell";
-import { PageTitle } from "@/components/page-title";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { stepPath } from "@/lib/onboarding";
-import { currentStep, requireUser } from "@/lib/session";
+import { currentStep, requireUser } from "@/core/auth/session";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { PageShell } from "@/ui/page-shell";
+import { PageTitle } from "@/ui/page-title";
 import { DeleteAccountForm } from "./delete-form";
 
 export const generateMetadata = () =>
   pageMeta((m) => m.deleteAccount.metaTitle);
 
-export default function ExcluirContaPage() {
+export default function DeleteAccountPage() {
   return (
     <PageShell backHref="/app/conta" back={(m) => m.deleteAccount.back}>
       <Content />

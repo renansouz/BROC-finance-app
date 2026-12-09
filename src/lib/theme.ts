@@ -1,12 +1,9 @@
-// Tema do app. A escolha mora no aparelho (localStorage), não na conta: o
-// celular pode ser escuro e o computador claro. Padrão: claro. Fica fora do
-// servidor de propósito, para as páginas continuarem estáticas.
+// The theme lives on the device (localStorage), not the account, so pages stay static.
 export type Theme = "light" | "dark" | "system";
 
 export const THEME_KEY = "broc.theme";
 export const THEMES: readonly Theme[] = ["light", "dark", "system"];
 
-// Cor da barra do navegador (meta theme-color) em cada tema.
 export const THEME_COLORS = { light: "#f6f3ea", dark: "#072718" } as const;
 
 export function parseTheme(raw: string | null | undefined): Theme {
@@ -21,8 +18,8 @@ export function resolveTheme(
   return theme;
 }
 
-// Roda no <head>, antes da primeira pintura, para a página não piscar de claro para
-// escuro. Escrito à mão em ES5; o teste confere que concorda com resolveTheme.
+// Runs in <head> before paint to avoid a flash. Hand-written ES5, and a test
+// checks it matches resolveTheme.
 export const THEME_INIT_SCRIPT = `try{var v=localStorage.getItem(${JSON.stringify(THEME_KEY)});var m=matchMedia("(prefers-color-scheme: dark)").matches;var d=v==="dark"||(v==="system"&&m);document.documentElement.classList.toggle("dark",d);var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute("content",d?${JSON.stringify(THEME_COLORS.dark)}:${JSON.stringify(THEME_COLORS.light)})}catch(e){}`;
 
 type Deps = {
@@ -36,7 +33,6 @@ type Deps = {
   systemDark: boolean;
 };
 
-// Quando a pessoa escolhe: aplica na hora e guarda para as próximas visitas.
 export function applyTheme(theme: Theme, { doc, storage, systemDark }: Deps) {
   const resolved = resolveTheme(theme, systemDark);
   doc.documentElement.classList.toggle("dark", resolved === "dark");
@@ -46,6 +42,6 @@ export function applyTheme(theme: Theme, { doc, storage, systemDark }: Deps) {
   try {
     storage.setItem(THEME_KEY, theme);
   } catch {
-    // Sem armazenamento: vale só nesta visita.
+    // no storage, this visit only
   }
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { type FormState, refundExpenseAction } from "@/app/actions";
-import { Button } from "@/components/ui/button";
-import { FormMessage } from "@/components/ui/form-message";
-import type { Messages } from "@/i18n";
+import type { FormState } from "@/core/action-kit";
+import type { Messages } from "@/core/i18n";
+import { refundExpenseAction } from "@/modules/finance/actions";
+import { Button } from "@/ui/button";
+import { FormMessage } from "@/ui/form-message";
 
 type Props = {
   id: string;
@@ -13,7 +14,7 @@ type Props = {
   errors: Messages["errors"];
 };
 
-// Estornar a compra inteira. A chave nasce ao abrir: clique duplo grava um estorno só.
+// The key is created on open, so a double tap saves one refund.
 export function RefundCard({ id, today, copy, errors }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     refundExpenseAction,

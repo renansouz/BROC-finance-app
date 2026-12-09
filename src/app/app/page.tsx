@@ -1,18 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Avatar } from "@/components/avatar";
-import { Mascot } from "@/components/mascot";
-import { Notice } from "@/components/notice";
-import { Splash } from "@/components/splash";
-import { buttonClass } from "@/components/ui/button";
-import { Wordmark } from "@/components/wordmark";
-import { fill } from "@/i18n";
-import { pageMeta } from "@/i18n/meta";
-import { getMessages } from "@/i18n/server";
-import { dayLabel, monthName } from "@/lib/day-label";
-import { formatMoney } from "@/lib/money";
-import { stepPath } from "@/lib/onboarding";
 import {
   benefitsOf,
   currentStep,
@@ -23,12 +11,23 @@ import {
   requireUser,
   streakOf,
   todayIn,
-} from "@/lib/session";
+} from "@/core/auth/session";
+import { fill } from "@/core/i18n";
+import { pageMeta } from "@/core/i18n/meta";
+import { getMessages } from "@/core/i18n/server";
+import { stepPath } from "@/core/onboarding";
+import { dayLabel, monthName } from "@/lib/day-label";
+import { formatMoney } from "@/lib/money";
+import { Avatar } from "@/ui/avatar";
+import { buttonClass } from "@/ui/button";
+import { Mascot } from "@/ui/mascot";
+import { Notice } from "@/ui/notice";
+import { Splash } from "@/ui/splash";
+import { Wordmark } from "@/ui/wordmark";
 import { InstallHint } from "./install-hint";
 
 export const generateMetadata = () => pageMeta((m) => m.app.metaTitle);
 
-// Casca do app: o topo aparece na hora; o que depende da sessão chega em streaming.
 export default function AppHome({ searchParams }: PageProps<"/app">) {
   return (
     <main className="flex min-h-dvh flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)]">
@@ -44,7 +43,7 @@ export default function AppHome({ searchParams }: PageProps<"/app">) {
               className="flex flex-1 flex-col items-center justify-center gap-3"
               aria-busy="true"
             >
-              <Mascot pose="pensando" size={96} />
+              <Mascot pose="thinking" size={96} />
               <Suspense fallback={null}>
                 <LoadingText />
               </Suspense>
@@ -64,23 +63,23 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
   const current = await currentStep(user.id);
   if (current.step !== "done") redirect(stepPath(current.step));
   const { house } = current;
-  const { anotado, atualizado, excluido, estornado } = await searchParams;
-  const notice = anotado
+  const { logged, updated, deleted, refunded } = await searchParams;
+  const notice = logged
     ? m.expense.saved
-    : atualizado
+    : updated
       ? m.expense.updated
-      : excluido
+      : deleted
         ? m.expense.deleted
-        : estornado
+        : refunded
           ? m.expense.refunded
           : null;
-  const noticeParam = anotado
-    ? "anotado"
-    : atualizado
-      ? "atualizado"
-      : excluido
-        ? "excluido"
-        : "estornado";
+  const noticeParam = logged
+    ? "logged"
+    : updated
+      ? "updated"
+      : deleted
+        ? "deleted"
+        : "refunded";
   const today = todayIn(house);
   const reminder = await streakOf(house, today);
   const reminderText =
@@ -191,7 +190,7 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
           className="flex flex-col items-center gap-3 rounded-2xl border-2 border-line bg-surface px-5 py-[clamp(1.25rem,4dvh,2rem)] text-center animate-rise [animation-delay:80ms]"
         >
           <Mascot
-            pose="feliz"
+            pose="happy"
             size={132}
             fluid="h-[min(15dvh,156px)]"
             className="animate-float"
@@ -205,11 +204,11 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
         </section>
       ) : (
         <section
-          aria-labelledby="mes"
+          aria-labelledby="month"
           className="flex flex-col gap-4 animate-rise"
         >
           <div className="rounded-2xl border-b-4 border-primary-edge bg-primary px-5 py-4 text-on-primary">
-            <h2 id="mes" className="text-sm font-semibold text-on-primary/90">
+            <h2 id="month" className="text-sm font-semibold text-on-primary/90">
               {fill(m.month.total, { month: monthName(month, house.locale) })}
             </h2>
             <p className="font-display text-[clamp(1.9rem,9vw,2.5rem)] font-bold tabular-nums">
@@ -307,7 +306,6 @@ async function Home({ searchParams }: Pick<PageProps<"/app">, "searchParams">) {
   );
 }
 
-// O botão do topo é a conta da pessoa (foto ou inicial). Chega junto com a sessão.
 function AccountLink() {
   return (
     <Suspense fallback={<span className="size-11" aria-hidden="true" />}>
